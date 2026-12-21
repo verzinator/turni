@@ -1,0 +1,145 @@
+/* A site is opened only after sign-in and membership verification by Postgres. */
+function makeArchive({client, freshState, getState, setState, render, say, root, modal, resetView, getLocal}) {
+  const panel=document.querySelector('#archive-controls'), nav=document.querySelector('header nav');
+  let user=null, sites=[], site=null, records=new Map(), baseline=new Map(), busy=false, blocked=false, queue=Promise.resolve(), pending=0;
+  let epoch=0;
+  const empty=()=>({...freshState(), people:[]});
+  const validPeriod=p=>p==='settings'||/^20[2-9][0-9]-(0[1-9]|1[0-2])$/.test(p);
+  function payloads(s) { const {plans,...settings}=s; return new Map([['settings',settings],...Object.entries(plans).map(([m,p])=>[m,{plan:p}])]); }
+  const rec=o=>o&&typeof o==='object'&&!Array.isArray(o);
+  const number=(x,max,def=0)=>typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=max?x:def;
+  const text=(x,len)=>typeof x==='string'?x.slice(0,len):'';
+  const date=d=>typeof d==='string'&&/^20[2-9][0-9]-[01][0-9]-[0-3][0-9]$/.test(d);
+  const id=x=>typeof x==='string'&&/^[a-z0-9_-]{1,60}$/i.test(x)&&!['constructor','prototype','__proto__'].includes(x);
+  const bands=a=>Array.isArray(a)?a.filter(rec).map(b=>({a:number(b.a,1440),b:number(b.b,1440),n:number(b.n,30)})).filter(b=>b.a<b.b&&b.n>=1):[];
+  function clean(raw) {
+    const out=empty();
+    if(!rec(raw))return out;
+    if(Array.isArray(raw.people))out.people=raw.people.filter(p=>rec(p)&&id(p.id)).slice(0,200).map(p=>({
+      id:p.id,name:text(p.name,60),hours:number(p.hours,84,40),rest:number(p.rest,7,2),sat:number(p.sat,5),sun:number(p.sun,5),
+      fixed:Array.isArray(p.fixed)?p.fixed.filter(n=>Number.isInteger(n)&&n>=0&&n<=6):[],
+      absent:Array.isArray(p.absent)?p.absent.filter(date):[]
+    }));
+    if(Array.isArray(raw.base)&&raw.base.length===7)out.base=raw.base.map(bands);
+    if(rec(raw.exceptions))out.exceptions=Object.fromEntries(Object.entries(raw.exceptions).filter(([d])=>date(d)).map(([d,b])=>[d,bands(b)]));
+    if(Array.isArray(raw.templates))out.templates=raw.templates.filter(rec).slice(0,100).map(t=>({name:text(t.name,60),t:text(t.t,90)})).filter(t=>t.name&&t.t);
+    if(rec(raw.plans))for(const [period,plan] of Object.entries(raw.plans)){
+      if(!validPeriod(period)||period==='settings'||!rec(plan))continue;
+      out.plans[period]=Object.fromEntries(Object.entries(plan).filter(([d,row])=>date(d)&&d.startsWith(period+'-')&&rec(row)).map(([d,row])=>[d,Object.fromEntries(Object.entries(row).filter(([k,c])=>id(k)&&rec(c)).map(([k,c])=>[k,{t:text(c.t,90),locked:c.locked===true}]))]));
+    }
+    return out;
+  }
+  function apply(rows) {
+    records=new Map(rows.map(r=>[r.period,r.revision]));
+    const out={...rows.find(r=>r.period==='settings')?.payload,plans:{}};
+    for(const {period,payload:p} of rows)if(period!=='settings'&&validPeriod(period)&&p?.plan)out.plans[period]=p.plan;
+    const safe=clean(out);
+    setState(safe);
+    baseline=new Map([...payloads(safe)].map(([k,v])=>[k,JSON.stringify(v)]));
+  }
+  function hideApp() { nav.hidden=true; nav.style.display='none'; panel.replaceChildren(); }
+  function active() { return Boolean(site&&!busy); }
+  function status(msg) { const el=panel.querySelector('[data-sync]'); if(el)el.textContent=msg; }
+  function logoutButton(node) { node.querySelector('[data-logout]').onclick=async()=>{if(pending||blocked){say('Prima risolvi il salvataggio in sospeso.');return;} if(modal.open)modal.close();await client.auth.signOut({scope:'local'});}; }
+  function chrome() {
+    nav.hidden=false; nav.style.display='';
+    panel.innerHTML='<label>Sede <select aria-label="Sede"></select></label><span data-sync role="status"></span> <button type="button" data-refresh>Aggiorna</button> <button type="button" data-change>Cambia password</button> <button type="button" data-logout>Esci</button>';
+    const sel=panel.querySelector('select');
+    sites.forEach(x=>sel.add(new Option(x.name,x.id,false,x.id===site.id)));
+    sel.onchange=()=>{if(pending||blocked){sel.value=site.id;say('Prima risolvi il salvataggio in sospeso.');return;}selectSite(sel.value,true);};
+    panel.querySelector('[data-refresh]').onclick=()=>reload();
+    panel.querySelector('[data-change]').onclick=()=>{
+      if(modal.open)return;
+      modal.innerHTML='<form><h2>Cambia password</h2><label>Nuova password <input type="password" name="password" autocomplete="new-password" minlength="12" required></label><p class="muted" role="status">Usa almeno 12 caratteri.</p><div class="actions"><button class="primary">Salva</button><button type="button" data-close>Annulla</button></div></form>';
+      const form=modal.querySelector('form');
+      form.querySelector('[data-close]').onclick=()=>modal.close();
+      form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('button');button.disabled=true;const {error}=await client.auth.updateUser({password:new FormData(form).get('password')});if(error){form.querySelector('[role=status]').textContent='Password non aggiornata. Prova con una password diversa o rientra nell’app.';button.disabled=false;return;}modal.close();say('Password aggiornata.');};
+      modal.showModal();
+    };
+    logoutButton(panel);status('Archivio privato');
+    const local=getLocal();
+    if(!records.size&&local&&Object.keys(local.plans||{}).length) {
+      const button=document.createElement('button');button.textContent='Importa i mesi da questo browser';panel.append(button);
+      button.onclick=async()=>{
+        if(pending||blocked||!site||records.size)return;
+        if(!confirm('Importare tutti i mesi di questo browser in «'+site.name+'»? Saranno visibili ai responsabili di questa sede.'))return;
+        const id=site.id, before=epoch, data=clean(local);
+        button.disabled=true; pending++;status('Importazione…');
+        try {
+          const rows=[...payloads(data)].map(([period,payload])=>({site_id:id,period,payload}));
+          const result=await client.from('turni_records').insert(rows).select('period,payload,revision');
+          if(result.error||result.data.length!==rows.length)throw Error('import');
+          if(before===epoch){apply(result.data);chrome();render();say('Mesi importati. La copia originale è rimasta nel browser.');}
+        }catch{button.disabled=false;status('Importazione non riuscita');}
+        finally{pending--;}
+      };
+    }
+  }
+  function signedOut(message='') {
+    hideApp(); site=null; setState(empty());
+    root.innerHTML='<section class="card archive-login"><h1>Accedi a Turni</h1><p class="muted">L’archivio è riservato ai responsabili.</p><form><label>Email <input name="email" type="email" autocomplete="username" required></label><label>Password <input name="password" type="password" autocomplete="current-password" required></label><p role="status"></p><button class="primary">Accedi</button></form></section>';
+    const form=root.querySelector('form'), feedback=form.querySelector('[role=status]');
+    feedback.textContent=message;
+    form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('button');button.disabled=true;feedback.textContent='Accesso in corso…';const f=new FormData(form);
+      try{const {error}=await client.auth.signInWithPassword({email:String(f.get('email')).trim(),password:String(f.get('password'))});if(error)throw error;}catch{feedback.textContent='Accesso non riuscito. Controlla email e password.';button.disabled=false;}};
+  }
+  async function selectSite(id,reset=false) {
+    busy=true;blocked=false;hideApp();if(modal.open)modal.close();
+    const next=sites.find(x=>x.id===id);
+    const attempt=epoch;
+    root.textContent='Carico i turni…';
+    try {
+      const {data,error}=await client.from('turni_records').select('period,payload,revision').eq('site_id',id);
+      if(attempt!==epoch||!user)return;
+      if(error)throw error;
+      site=next;apply(data);
+      if(reset)resetView();
+      busy=false;chrome();render();
+    }catch{if(attempt!==epoch)return;busy=false;site=null;root.innerHTML='<section class="card"><p>Non sono riuscito ad aprire l’archivio.</p><button data-reload>Riprova</button> <button data-logout>Esci</button></section>';root.querySelector('[data-reload]').onclick=()=>selectSite(id,reset);logoutButton(root);}
+  }
+  async function openUser(session,force=false) {
+    const current=session?.user?.id||null;
+    if(!force&&user===current&&current)return;
+    const attempt=++epoch;
+    user=current;site=null;blocked=false;if(modal.open)modal.close();setState(empty());
+    if(!user){signedOut();return;}
+    hideApp();root.textContent='Carico le sedi…';
+    try{
+      const {data,error}=await client.from('turni_sites').select('id,name').order('name');
+      if(attempt!==epoch)return;
+      if(error)throw error;
+      sites=data;
+      if(!sites.length){root.innerHTML='<section class="card"><h1>Nessuna sede assegnata</h1><p class="muted">Chiedi a chi gestisce Turni di assegnarti una sede.</p><button data-reload>Riprova</button> <button data-logout>Esci</button></section>';root.querySelector('[data-reload]').onclick=()=>openUser(session,true);logoutButton(root);return;}
+      await selectSite(sites[0].id);
+    }catch{if(attempt!==epoch)return;root.innerHTML='<section class="card"><p>Non sono riuscito a caricare le sedi.</p><button data-reload>Riprova</button> <button data-logout>Esci</button></section>';root.querySelector('[data-reload]').onclick=()=>openUser(session,true);logoutButton(root);}
+  }
+  function reload() {
+    if(!site||busy||pending||modal.open)return;
+    if(blocked&&!confirm('Ricaricare i turni online? Le modifiche non salvate in questa scheda andranno perse.'))return;
+    selectSite(site.id);
+  }
+  function save() {
+    if(!active()||blocked){say('Archivio non salvato. Ricarica i dati prima di continuare.');return false;}
+    const where=site.id, attempt=epoch;
+    const changed=[...payloads(getState())].map(([period,payload])=>[period,JSON.stringify(payload)]).filter(([k,v])=>validPeriod(k)&&baseline.get(k)!==v);
+    if(!changed.length)return true;
+    changed.forEach(([k,v])=>baseline.set(k,v)); pending++;status('Salvataggio…');
+    queue=queue.then(async()=>{
+      if(blocked||attempt!==epoch)return;
+      for(const [period,value] of changed){
+        const revision=crypto.randomUUID(), prev=records.get(period), payload=JSON.parse(value);
+        const q=client.from('turni_records');
+        const result=await (prev?q.update({payload,revision,updated_at:new Date().toISOString()}).eq('site_id',where).eq('period',period).eq('revision',prev).select('revision').maybeSingle():q.insert({site_id:where,period,payload,revision}).select('revision').single());
+        if(result.error||!result.data)throw Error('save');
+        records.set(period,revision);
+      }
+    }).catch(()=>{blocked=true;say('Modifiche non salvate online: connessione assente o turno aggiornato da un altro responsabile.');}).finally(()=>{pending--;status(blocked?'Non salvato':pending?'Salvataggio…':'Salvato online');});
+    return true;
+  }
+  window.addEventListener('beforeunload',e=>{if(pending||blocked){e.preventDefault();e.returnValue='';}});
+  function start() {
+    hideApp();root.textContent='Carico Turni…';
+    client.auth.onAuthStateChange((_,session)=>setTimeout(()=>openUser(session),0));
+  }
+  return {start,save,active};
+}
