@@ -39,27 +39,50 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
   }
   function hideApp() { nav.hidden=true; nav.style.display='none'; panel.replaceChildren(); }
   function active() { return Boolean(site&&!busy); }
-  function status(msg) { const el=panel.querySelector('[data-sync]'); if(el)el.textContent=msg; }
+  let syncMessage='Archivio privato';
+  function status(msg) {
+    syncMessage=msg;
+    const label=panel.querySelector('[data-live]');
+    if(label)label.textContent=msg;
+    const button=panel.querySelector('[data-settings]');
+    if(button)button.dataset.warning=String(msg==='Non salvato'||msg==='Importazione non riuscita');
+    const el=modal.open&&modal.querySelector('[data-sync]');
+    if(el)el.textContent=msg;
+  }
   function logoutButton(node) { node.querySelector('[data-logout]').onclick=async()=>{if(pending||blocked){say('Prima risolvi il salvataggio in sospeso.');return;} if(modal.open)modal.close();await client.auth.signOut({scope:'local'});}; }
+  const gear='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m9.2 3.9.4-1.4h4.8l.4 1.4.3 1.4a7 7 0 0 1 1.2.7l1.4-.5 1.4-.4 2.4 4.1-1 1.1-1.1 1a7 7 0 0 1 0 1.4l1.1 1 1 1.1-2.4 4.1-1.4-.4-1.4-.5a7 7 0 0 1-1.2.7l-.3 1.4-.4 1.4H9.6l-.4-1.4-.3-1.4a7 7 0 0 1-1.2-.7l-1.4.5-1.4.4-2.4-4.1 1-1.1 1.1-1a7 7 0 0 1 0-1.4l-1.1-1-1-1.1 2.4-4.1 1.4.4 1.4.5a7 7 0 0 1 1.2-.7l.3-1.4Z"/></svg>';
   function chrome() {
     nav.hidden=false; nav.style.display='';
-    panel.innerHTML='<label>Sede <select aria-label="Sede"></select></label><span data-sync role="status"></span> <button type="button" data-refresh>Aggiorna</button> <button type="button" data-change>Cambia password</button> <button type="button" data-logout>Esci</button>';
-    const sel=panel.querySelector('select');
+    panel.innerHTML='<button class="archive-settings" type="button" data-settings aria-haspopup="dialog" aria-label="Impostazioni archivio" title="Impostazioni archivio">'+gear+'<span aria-hidden="true" class="archive-status-dot"></span></button><span data-live class="sr-only" role="status"></span>';
+    panel.querySelector('[data-settings]').onclick=()=>settings();
+    status('Archivio privato');
+  }
+  function settings(){
+    if(!active()||!site)return;
+    const wasOpen=modal.open;
+    modal.setAttribute('aria-labelledby','archive-heading');
+    modal.innerHTML='<section class="archive-dialog"><header class="archive-dialog-head"><div><h2 id="archive-heading">Archivio</h2><p data-sync class="muted" role="status"></p></div><button class="archive-close" type="button" data-close aria-label="Chiudi"><span aria-hidden="true">×</span></button></header><label>Sede <select aria-label="Sede"></select></label><div class="archive-menu"><button type="button" data-refresh>Aggiorna turni</button><button type="button" data-change>Cambia password</button><button type="button" class="archive-sign-out" data-logout>Esci</button></div></section>';
+    modal.querySelector('[data-close]').onclick=()=>modal.close();
+    const sel=modal.querySelector('select');
     sites.forEach(x=>sel.add(new Option(x.name,x.id,false,x.id===site.id)));
-    sel.onchange=()=>{if(pending||blocked){sel.value=site.id;say('Prima risolvi il salvataggio in sospeso.');return;}selectSite(sel.value,true);};
-    panel.querySelector('[data-refresh]').onclick=()=>reload();
-    panel.querySelector('[data-change]').onclick=()=>{
-      if(modal.open)return;
-      modal.innerHTML='<form><h2>Cambia password</h2><label>Nuova password <input type="password" name="password" autocomplete="new-password" minlength="12" required></label><p class="muted" role="status">Usa almeno 12 caratteri.</p><div class="actions"><button class="primary">Salva</button><button type="button" data-close>Annulla</button></div></form>';
-      const form=modal.querySelector('form');
-      form.querySelector('[data-close]').onclick=()=>modal.close();
-      form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('button');button.disabled=true;const {error}=await client.auth.updateUser({password:new FormData(form).get('password')});if(error){form.querySelector('[role=status]').textContent='Password non aggiornata. Prova con una password diversa o rientra nell’app.';button.disabled=false;return;}modal.close();say('Password aggiornata.');};
-      modal.showModal();
+    sel.onchange=()=>{
+      if(pending||blocked){sel.value=site.id;say('Prima risolvi il salvataggio in sospeso.');return;}
+      if(sel.value!==site.id){const id=sel.value;modal.close();selectSite(id,true);}
     };
-    logoutButton(panel);status('Archivio privato');
+    modal.querySelector('[data-refresh]').onclick=()=>{modal.close();reload();};
+    modal.querySelector('[data-change]').onclick=()=>{
+      modal.innerHTML='<form class="archive-dialog"><h2 id="archive-heading">Cambia password</h2><label>Nuova password <input type="password" name="password" autocomplete="new-password" minlength="12" required></label><p class="muted" role="status">Usa almeno 12 caratteri.</p><div class="actions"><button class="primary">Salva</button><button type="button" data-back>Indietro</button></div></form>';
+      const form=modal.querySelector('form');
+      form.querySelector('[data-back]').onclick=settings;
+      form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('button');button.disabled=true;const {error}=await client.auth.updateUser({password:new FormData(form).get('password')});if(error){form.querySelector('[role=status]').textContent='Password non aggiornata. Prova con una password diversa o rientra nell’app.';button.disabled=false;return;}if(modal.contains(form)){modal.close();say('Password aggiornata.');}};
+      form.querySelector('input').focus();
+    };
+    logoutButton(modal);
     const local=getLocal();
     if(!records.size&&local&&Object.keys(local.plans||{}).length) {
-      const button=document.createElement('button');button.textContent='Importa i mesi da questo browser';panel.append(button);
+      const button=document.createElement('button');
+      button.type='button';button.textContent='Importa i mesi da questo browser';button.dataset.import='';
+      modal.querySelector('.archive-menu').insertBefore(button,modal.querySelector('[data-logout]'));
       button.onclick=async()=>{
         if(pending||blocked||!site||records.size)return;
         if(!confirm('Importare tutti i mesi di questo browser in «'+site.name+'»? Saranno visibili ai responsabili di questa sede.'))return;
@@ -69,12 +92,16 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
           const rows=[...payloads(data)].map(([period,payload])=>({site_id:id,period,payload}));
           const result=await client.from('turni_records').insert(rows).select('period,payload,revision');
           if(result.error||result.data.length!==rows.length)throw Error('import');
-          if(before===epoch){apply(result.data);chrome();render();say('Mesi importati. La copia originale è rimasta nel browser.');}
+          if(before===epoch){if(modal.open&&modal.contains(button))modal.close();apply(result.data);chrome();render();say('Mesi importati. La copia originale è rimasta nel browser.');}
         }catch{button.disabled=false;status('Importazione non riuscita');}
         finally{pending--;}
       };
     }
+    if(!wasOpen)modal.showModal();
+    status(syncMessage);
+    modal.querySelector('[data-close]').focus();
   }
+  modal.addEventListener('close',()=>{if(!modal.open&&modal.getAttribute('aria-labelledby')==='archive-heading')modal.removeAttribute('aria-labelledby');});
   function signedOut(message='') {
     hideApp(); site=null; setState(empty());
     root.innerHTML='<section class="card archive-login"><h1>Accedi a Turni</h1><p class="muted">L’archivio è riservato ai responsabili.</p><form><label>Email <input name="email" type="email" autocomplete="username" required></label><label>Password <input name="password" type="password" autocomplete="current-password" required></label><p role="status"></p><button class="primary">Accedi</button></form></section>';
