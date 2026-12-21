@@ -9,9 +9,18 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
   const rec=o=>o&&typeof o==='object'&&!Array.isArray(o);
   const number=(x,max,def=0)=>typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=max?x:def;
   const text=(x,len)=>typeof x==='string'?x.slice(0,len):'';
-  const date=d=>typeof d==='string'&&/^20[2-9][0-9]-[01][0-9]-[0-3][0-9]$/.test(d);
+  function date(d) {
+    if(typeof d!=='string'||!/^20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/.test(d))return false;
+    const value=new Date(d+'T12:00:00Z');
+    return Number.isFinite(value.getTime())&&value.toISOString().slice(0,10)===d;
+  }
+  function shift(value) {
+    if(typeof value!=='string'||value.length>90)return null;
+    const t=value.trim();
+    try { return ranges(t).length<=2?t:null; } catch { return null; }
+  }
   const id=x=>typeof x==='string'&&/^[a-z0-9_-]{1,60}$/i.test(x)&&!['constructor','prototype','__proto__'].includes(x);
-  const bands=a=>Array.isArray(a)?a.filter(rec).map(b=>({a:number(b.a,1440),b:number(b.b,1440),n:number(b.n,30)})).filter(b=>b.a<b.b&&b.n>=1):[];
+  const bands=a=>Array.isArray(a)?a.filter(b=>rec(b)&&Number.isInteger(b.a)&&Number.isInteger(b.b)&&Number.isInteger(b.n)&&b.a>=0&&b.a<b.b&&b.b<=1440&&b.n>=1&&b.n<=30).map(({a,b,n})=>({a,b,n})):[];
   function clean(raw) {
     const out=empty();
     if(!rec(raw))return out;
@@ -22,10 +31,10 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
     }));
     if(Array.isArray(raw.base)&&raw.base.length===7)out.base=raw.base.map(bands);
     if(rec(raw.exceptions))out.exceptions=Object.fromEntries(Object.entries(raw.exceptions).filter(([d])=>date(d)).map(([d,b])=>[d,bands(b)]));
-    if(Array.isArray(raw.templates))out.templates=raw.templates.filter(rec).slice(0,100).map(t=>({name:text(t.name,60),t:text(t.t,90)})).filter(t=>t.name&&t.t);
+    if(Array.isArray(raw.templates))out.templates=raw.templates.filter(rec).slice(0,100).map(t=>({name:text(t.name,60),t:shift(t.t)})).filter(t=>t.name&&t.t);
     if(rec(raw.plans))for(const [period,plan] of Object.entries(raw.plans)){
       if(!validPeriod(period)||period==='settings'||!rec(plan))continue;
-      out.plans[period]=Object.fromEntries(Object.entries(plan).filter(([d,row])=>date(d)&&d.startsWith(period+'-')&&rec(row)).map(([d,row])=>[d,Object.fromEntries(Object.entries(row).filter(([k,c])=>id(k)&&rec(c)).map(([k,c])=>[k,{t:text(c.t,90),locked:c.locked===true}]))]));
+      out.plans[period]=Object.fromEntries(Object.entries(plan).filter(([d,row])=>date(d)&&d.startsWith(period+'-')&&rec(row)).map(([d,row])=>[d,Object.fromEntries(Object.entries(row).filter(([k,c])=>id(k)&&rec(c)).map(([k,c])=>[k,{t:shift(c.t),locked:c.locked===true}]).filter(([,c])=>c.t!==null))]));
     }
     return out;
   }
@@ -101,14 +110,14 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
     status(syncMessage);
     modal.querySelector('[data-close]').focus();
   }
-  modal.addEventListener('close',()=>{if(!modal.open&&modal.getAttribute('aria-labelledby')==='archive-heading')modal.removeAttribute('aria-labelledby');});
+  modal.addEventListener('close',()=>{if(!modal.open&&modal.getAttribute('aria-labelledby')==='archive-heading'){modal.removeAttribute('aria-labelledby');const field=modal.querySelector('input[type=password]');if(field)field.value='';}});
   function signedOut(message='') {
     hideApp(); site=null; setState(empty());
     root.innerHTML='<section class="card archive-login"><h1>Accedi a Turni</h1><p class="muted">L’archivio è riservato ai responsabili.</p><form><label>Email <input name="email" type="email" autocomplete="username" required></label><label>Password <input name="password" type="password" autocomplete="current-password" required></label><p role="status"></p><button class="primary">Accedi</button></form></section>';
     const form=root.querySelector('form'), feedback=form.querySelector('[role=status]');
     feedback.textContent=message;
     form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('button');button.disabled=true;feedback.textContent='Accesso in corso…';const f=new FormData(form);
-      try{const {error}=await client.auth.signInWithPassword({email:String(f.get('email')).trim(),password:String(f.get('password'))});if(error)throw error;}catch{feedback.textContent='Accesso non riuscito. Controlla email e password.';button.disabled=false;}};
+      try{const {error}=await client.auth.signInWithPassword({email:String(f.get('email')).trim(),password:String(f.get('password'))});if(error)throw error;}catch{form.querySelector('[name=password]').value='';feedback.textContent='Accesso non riuscito. Controlla email e password.';button.disabled=false;}};
   }
   async function selectSite(id,reset=false) {
     busy=true;blocked=false;hideApp();if(modal.open)modal.close();

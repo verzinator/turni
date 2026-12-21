@@ -80,7 +80,7 @@ if(!window.supabase||!window.TURNI_ARCHIVE_CONFIG){
 }else{
   const c=window.TURNI_ARCHIVE_CONFIG;
   archive=makeArchive({
-    client:supabase.createClient(c.url,c.key,{auth:{storageKey:'turni-archive-auth',storage:sessionStorage}}),
+    client:supabase.createClient(c.url,c.key,{auth:{storageKey:'turni-archive-auth',storage:sessionStorage,detectSessionInUrl:false}}),
     freshState:demo, getLocal:()=>{try{return JSON.parse(localStorage.getItem(key));}catch{return null;}}, getState:()=>state, setState:s=>{state=s;}, render, say, root, modal,
     resetView:()=>{tab='plan';week=0;}
   });
