@@ -21,6 +21,11 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
   }
   const id=x=>typeof x==='string'&&/^[a-z0-9_-]{1,60}$/i.test(x)&&!['constructor','prototype','__proto__'].includes(x);
   const bands=a=>Array.isArray(a)?a.filter(b=>rec(b)&&Number.isInteger(b.a)&&Number.isInteger(b.b)&&Number.isInteger(b.n)&&b.a>=0&&b.a<b.b&&b.b<=1440&&b.n>=1&&b.n<=30).map(({a,b,n})=>({a,b,n})):[];
+  function normalizeCell(c) {
+    const t=shift(c.t), b=turniBreakdown({t:t??'',overtime:c.overtime,leave:c.leave});
+    const previous=c.absence===true?shift(c.previous):null;
+    return {t,locked:c.locked===true||!!b.leave||!!b.extra,...(b.leave?{leave:b.leave}:{}),...(b.extra?{overtime:b.extra}:{}),...(c.absence===true?{absence:true,previous:previous??''}:{})};
+  }
   function clean(raw) {
     const out=empty();
     if(!rec(raw))return out;
@@ -34,7 +39,7 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
     if(Array.isArray(raw.templates))out.templates=raw.templates.filter(rec).slice(0,100).map(t=>({name:text(t.name,60),t:shift(t.t)})).filter(t=>t.name&&t.t);
     if(rec(raw.plans))for(const [period,plan] of Object.entries(raw.plans)){
       if(!validPeriod(period)||period==='settings'||!rec(plan))continue;
-      out.plans[period]=Object.fromEntries(Object.entries(plan).filter(([d,row])=>date(d)&&d.startsWith(period+'-')&&rec(row)).map(([d,row])=>[d,Object.fromEntries(Object.entries(row).filter(([k,c])=>id(k)&&rec(c)).map(([k,c])=>[k,{t:shift(c.t),locked:c.locked===true}]).filter(([,c])=>c.t!==null))]));
+      out.plans[period]=Object.fromEntries(Object.entries(plan).filter(([d,row])=>date(d)&&d.startsWith(period+'-')&&rec(row)).map(([d,row])=>[d,Object.fromEntries(Object.entries(row).filter(([k,c])=>id(k)&&rec(c)).map(([k,c])=>[k,normalizeCell(c)]).filter(([,c])=>c.t!==null))]));
     }
     return out;
   }
