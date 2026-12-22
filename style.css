@@ -106,3 +106,12 @@
 @media print{.has-critical td:first-child{box-shadow:none;background:#fff}.cell-lock{color:#333}}
 
 .cell,.cell-duration,.weekTotal,.month-report td,.stat strong,.month-nav{font-variant-numeric:tabular-nums}
+
+.membership-end{margin-top:14px}
+.copy-days{max-height:min(46vh,360px);overflow:auto;border:1px solid var(--line);border-radius:11px;padding:5px 9px;margin:12px 0;min-width:0}
+.copy-days legend{font-weight:690;padding:0 6px}
+.copy-day{flex-direction:row;align-items:center;min-height:44px;gap:10px;padding:5px 4px;border-bottom:1px solid var(--line)}
+.copy-day:last-child{border-bottom:0}
+.copy-day small{display:block;color:var(--muted);font-weight:500}
+.copy-day input:disabled+span{color:var(--muted)}
+.cell:disabled,.timeline-name:disabled{cursor:default}

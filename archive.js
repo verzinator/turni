@@ -32,7 +32,9 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
     if(Array.isArray(raw.people))out.people=raw.people.filter(p=>rec(p)&&id(p.id)).slice(0,200).map(p=>({
       id:p.id,name:text(p.name,60),hours:number(p.hours,84,40),rest:number(p.rest,7,2),sat:number(p.sat,5),sun:number(p.sun,5),
       fixed:Array.isArray(p.fixed)?p.fixed.filter(n=>Number.isInteger(n)&&n>=0&&n<=6):[],
-      absent:Array.isArray(p.absent)?p.absent.filter(date):[]
+      absent:Array.isArray(p.absent)?p.absent.filter(date):[],
+      ...(date(p.end)?{end:p.end}:{}),
+      ...(rec(p.targets)?{targets:Object.fromEntries(Object.entries(p.targets).filter(([m,n])=>m!=='settings'&&validPeriod(m)&&typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=84))}:{})
     }));
     if(Array.isArray(raw.base)&&raw.base.length===7)out.base=raw.base.map(bands);
     if(rec(raw.exceptions))out.exceptions=Object.fromEntries(Object.entries(raw.exceptions).filter(([d])=>date(d)).map(([d,b])=>[d,bands(b)]));
