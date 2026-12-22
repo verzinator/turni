@@ -202,3 +202,20 @@
   .print-approved-rest .approved-rest-label {gap:3px}
   .print-approved-rest svg {width:11px;height:11px}
 }
+
+header nav button[hidden] {display:none!important}
+.pub-card {padding:clamp(12px,3vw,20px)}
+.pub-toolbar,.pub-month {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pub-toolbar {justify-content:space-between;margin-bottom:12px}
+.pub-month input {width:auto;min-width:145px;margin:0}
+.pub-days {margin:0;padding:0;list-style:none}
+.pub-day {display:grid;grid-template-columns:1fr 1.65fr;border-bottom:1px solid var(--line);padding:11px 8px;gap:10px}
+.pub-day>div:last-child {text-align:right}
+.pub-day small {display:block}
+.pub-old {color:var(--muted)}
+.pub-change,.pub-changes {color:#644313;font-weight:650}
+.pub-change {font-size:.76em}
+.pub-changes {background:#f9edce;border-radius:6px;padding:8px 10px}
+.pub-approved {background:#f8d9dc;color:#821e29}
+.pub-team th,.pub-team td {min-width:106px}
+.pub-team th[scope="row"] {text-align:left;background:#fff;position:sticky;left:0;z-index:1}
