@@ -1,5 +1,5 @@
 /* A site is opened only after sign-in and membership verification by Postgres. */
-function makeArchive({client, freshState, getState, setState, render, say, root, modal, resetView, getLocal, holidays, publication, organization, transfers}) {
+function makeArchive({client, freshState, getState, setState, render, say, root, modal, resetView, getLocal, holidays, publication, organization, transfers, rolePreview}) {
   const panel=document.querySelector('#archive-controls'), nav=document.querySelector('header nav');
   let user=null, sites=[], site=null, records=new Map(), baseline=new Map(), busy=false, blocked=false, queue=Promise.resolve(), pending=0;
   let epoch=0;
@@ -57,7 +57,7 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
     setState(safe);
     baseline=new Map([...payloads(safe)].map(([k,v])=>[k,JSON.stringify(v)]));
   }
-  function hideApp() { nav.hidden=true; nav.style.display='none'; panel.replaceChildren(); }
+  function hideApp() { rolePreview?.exit(); nav.hidden=true; nav.style.display='none'; panel.replaceChildren(); }
   function active() { return Boolean(site&&!site.employee&&!busy); }
   let syncMessage='Archivio privato';
   function status(msg) {
@@ -75,7 +75,25 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
     nav.hidden=false; nav.style.display='';
     for(const b of nav.querySelectorAll('button')) b.hidden=site.employee?!['published','holidays'].includes(b.dataset.tab):b.dataset.tab==='published'||b.dataset.tab==='organization'&&!organization?.available();
     panel.innerHTML='<button class="archive-settings" type="button" data-settings aria-haspopup="dialog" aria-label="Impostazioni archivio" title="Impostazioni archivio">'+gear+'<span aria-hidden="true" class="archive-status-dot"></span></button><span data-live class="sr-only" role="status"></span>';
-    panel.querySelector('[data-settings]').onclick=()=>settings();
+    const gearButton=panel.querySelector('[data-settings]');
+    gearButton.onclick=()=>settings();
+    if(!site.employee&&rolePreview){
+      const label=document.createElement('label');
+      label.className='role-preview-control';
+      label.innerHTML='<span class="sr-only">Anteprima ruolo</span><select data-role-preview><option value="manager">Responsabile</option><option value="employee">Dipendente normale</option></select>';
+      const select=label.querySelector('select');
+      panel.prepend(label);
+      select.onchange=()=>{
+        if(pending||blocked||busy||modal.open){
+          select.value=rolePreview.active()?'employee':'manager';
+          say('Chiudi la finestra o attendi il salvataggio prima di cambiare vista.');
+          return;
+        }
+        if(select.value==='employee')rolePreview.enter();else rolePreview.exit();
+        gearButton.disabled=rolePreview.active();
+        gearButton.title=rolePreview.active()?'Torna a Responsabile per aprire le impostazioni':'Impostazioni archivio';
+      };
+    }
     status('Archivio privato');
   }
   function settings(){

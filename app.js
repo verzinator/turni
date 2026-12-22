@@ -12,7 +12,7 @@ try{const v=JSON.parse(localStorage.getItem(key+'-vista'));if(v&&/^\d{4}-\d{2}$/
 function rememberView(){try{localStorage.setItem(key+'-vista',JSON.stringify({month,week,view}))}catch{}}
 
 const req=d=>state.exceptions[d]??state.base[dow(d)]??[];
-let archive=null, holidays=null, publication=null, organization=null, transfers=null;
+let archive=null, holidays=null, publication=null, organization=null, transfers=null, rolePreview=null;
 const approved=(id,d)=>holidays?.isApproved(id,d);
 function save(){if(archive)return archive.save();try{localStorage.setItem(key,JSON.stringify(state));return true}catch{say('Impossibile salvare in questo browser.');return false}}
 function say(s){clearTimeout(timer);toast.textContent=s;timer=setTimeout(()=>toast.textContent='',3600)}
@@ -141,7 +141,7 @@ function printCalendar(){
 const printRoot=document.querySelector('#print-root');
 let titleBeforePrint=null;
 function preparePrint(){
-  if(!archive?.active()||tab!=='plan')return false;
+  if(!archive?.active()||rolePreview?.active()||tab!=='plan')return false;
   printRoot.innerHTML=printCalendar();
   if(titleBeforePrint===null)titleBeforePrint=document.title;
   document.title='Turni - '+humanMonth()+(archive.siteName()?' - '+archive.siteName():'');
@@ -309,8 +309,9 @@ if(!window.supabase||!window.TURNI_ARCHIVE_CONFIG){
   if(typeof makeTransfers==='function')transfers=makeTransfers({client,root,modal,esc,say,
     ready:()=>archive?.ready(),revision:m=>archive?.revision(m),reload:()=>archive?.reload(),
     preview:(id,d)=>{const a=safeDayPlans(d),b={...a};delete b[id];return diagnose(d,b).score>diagnose(d,a).score;}});
+  if(typeof makeRolePreview==='function')rolePreview=makeRolePreview({header:document.querySelector('body>header'),managerRoot:root,say});
   archive=makeArchive({
-    client,holidays,publication,organization,transfers,
+    client,holidays,publication,organization,transfers,rolePreview,
     freshState:demo, getLocal:()=>{try{return JSON.parse(localStorage.getItem(key));}catch{return null;}}, getState:()=>state, setState:s=>{state=s;}, render, say, root, modal,
     resetView:employee=>{tab=employee?'published':'plan';week=0;}
   });

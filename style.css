@@ -234,3 +234,8 @@ header nav button[hidden] {display:none!important}
 .staff-archive{margin-top:1.5rem}.staff-archive>summary{margin-bottom:.75rem}
 .transfer-label{color:#284435;font-weight:650;white-space:normal}
 .transfer-row{padding:.75rem 0;border-top:1px solid #dedbd2}.transfer-row p{margin:.25rem 0}
+
+#role-preview[hidden],header nav[hidden]{display:none!important}
+.role-preview-control select{min-width:0;max-width:100%;height:42px;width:auto;font-size:.81rem;padding:.35rem 1.65rem .35rem .6rem;color:var(--accent)}
+.role-preview-notice{display:flex;flex-wrap:wrap;gap:.22rem .65rem;background:var(--soft);border:1px solid var(--line);border-radius:11px;padding:.65rem .85rem;margin-bottom:.9rem;font-size:.85rem;color:var(--ink,#282922)}
+@media(max-width:350px){.role-preview-control select{max-width:136px;padding-right:1rem}}
