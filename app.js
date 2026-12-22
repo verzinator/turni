@@ -7,7 +7,7 @@ const nice=d=>new Intl.DateTimeFormat('it',{day:'numeric',month:'short'}).format
 const defaultBase=Array.from({length:7},(_,i)=>[{a:540,b:1140,n:i>=5?3:2}]);
 const demo=()=>({people:[['Persona A',40],['Persona B',36],['Persona C',32],['Persona D',30],['Persona E',24],['Persona F',20]].map(([name,hours],i)=>({id:'demo'+i,name,hours,rest:2,sat:0,sun:0,fixed:[],absent:[]})),base:defaultBase,exceptions:{},templates:[{name:'Mattina',t:'09:00-14:00'},{name:'Pomeriggio',t:'14:00-19:00'},{name:'Lungo',t:'09:00-17:00'},{name:'Spezzato',t:'09:00-13:00 + 14:00-18:00'},{name:'Chiusura',t:'11:00-19:00'}],plans:{}});
 let state;try{state=JSON.parse(localStorage.getItem(key))||demo()}catch{state=demo()}
-let month=stamp(),tab='plan',week=0,view='week',printing=false,timer;
+let month=stamp(),tab='plan',week=0,view='week',timer;
 try{const v=JSON.parse(localStorage.getItem(key+'-vista'));if(v&&/^\d{4}-\d{2}$/.test(v.month)){month=v.month;week=Math.max(0,Number(v.week)||0);view=v.view==='month'?'month':'week'}}catch{}
 function rememberView(){try{localStorage.setItem(key+'-vista',JSON.stringify({month,week,view}))}catch{}}
 
@@ -37,7 +37,7 @@ function chooseMonth(){let year=Number(month.slice(0,4));const paint=(focus)=>{c
 const criticalIssue=i=>i.type==='coverage'||i.type==='absence';
 const lockedMark='<svg class="cell-lock" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.4"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>';
 function calendarAlerts(items,label){
- if(!items.length||printing)return '';
+ if(!items.length)return '';
  const critical=items.some(criticalIssue),n=items.length;
  const description=critical?(n>1?n+' problemi':items[0].type==='coverage'?'Scoperto':inTeam(items[0].p,items[0].d)?'Turno su assenza':'Turno fuori squadra'):(n===1?'1 avviso':n+' avvisi');
  return `<details class="day-alert ${critical?'day-alert-critical':''}"><summary aria-label="${esc(label+': '+description)}"><span aria-hidden="true">!</span> ${description}</summary><ul>${items.map(i=>'<li>'+esc(issue(i))+'</li>').join('')}</ul></details>`;
@@ -82,7 +82,7 @@ function turniCellText(c,x,d,hasDay,estimate){
   const label=c?.t||(c?.leave?'Ferie':!inTeam(x,d)||x.historical&&!meaningful(c)?'—':c?.absence||unavailable(x,d)?'Assente':hasDay?'Riposo':'—');
   const duration=bill.worked||bill.leave;
   const extra=bill.extra||estimate||0;
-  const badge=extra&&(!printing||bill.extra)?`<span class="extra-mark ${bill.extra?'extra-confirmed':'extra-estimate'}" title="${bill.extra?'Straordinario confermato':'Ore sopra l’obiettivo settimanale, da confermare'}">${overtimeMark}${minuteLabel(extra)} ${bill.extra?'straord.':'extra da confermare'}</span>`:'';
+  const badge=extra?`<span class="extra-mark ${bill.extra?'extra-confirmed':'extra-estimate'}" title="${bill.extra?'Straordinario confermato':'Ore sopra l’obiettivo settimanale, da confermare'}">${overtimeMark}${minuteLabel(extra)} ${bill.extra?'straord.':'extra da confermare'}</span>`:'';
   return esc(label)+(duration?`<small class="cell-duration">${minuteLabel(duration)}</small>`:'')+badge;
 }
 function dayTimeline(d,cells) {
@@ -128,13 +128,29 @@ function printCalendar(){
     </article>`;
   })).join('');
 }
-function printMonth(){
-  const old=document.title;
-  document.title='Turni - '+humanMonth()+(archive?.siteName()?' - '+archive.siteName():'');
-  printing=true;render();
-  try{window.print()}finally{printing=false;document.title=old;render()}
+const printRoot=document.querySelector('#print-root');
+let titleBeforePrint=null;
+function preparePrint(){
+  if(!archive?.active()||tab!=='plan')return false;
+  printRoot.innerHTML=printCalendar();
+  if(titleBeforePrint===null)titleBeforePrint=document.title;
+  document.title='Turni - '+humanMonth()+(archive.siteName()?' - '+archive.siteName():'');
+  document.body.classList.add('print-ready');
+  return true;
 }
-function calendar(){const all=dateList(),p=plan(),people=rosterFor(all),ws=[...new Set(all.map(weekKey))];let active=ws[Math.min(week,ws.length-1)], flags=Object.keys(p).length?evaluate(all,people,p,req).issues:[];const full=printing||view==='month';const ds=full?all:all.filter(d=>weekKey(d)===active);const groupDays=all.filter(d=>weekKey(d)===active);const estimates=Object.fromEntries(people.map(x=>[x.id,Object.assign({},...ws.map(k=>projectedOvertime(x,k)))]));const amount=ds.reduce((t,d)=>t+people.reduce((s,x)=>s+hrs(ranges(p[d]?.[x.id]?.t||'')),0),0);
+function finishPrint(){
+  if(titleBeforePrint!==null)document.title=titleBeforePrint;
+  titleBeforePrint=null;
+  document.body.classList.remove('print-ready');
+  printRoot.replaceChildren();
+}
+window.addEventListener('beforeprint',preparePrint);
+window.addEventListener('afterprint',finishPrint);
+function printMonth(){
+  if(!preparePrint())return;
+  try {window.print()}catch(err){finishPrint();say('Non sono riuscito ad aprire la stampa.')}
+}
+function calendar(){const all=dateList(),p=plan(),people=rosterFor(all),ws=[...new Set(all.map(weekKey))];let active=ws[Math.min(week,ws.length-1)], flags=Object.keys(p).length?evaluate(all,people,p,req).issues:[];const full=view==='month';const ds=full?all:all.filter(d=>weekKey(d)===active);const groupDays=all.filter(d=>weekKey(d)===active);const estimates=Object.fromEntries(people.map(x=>[x.id,Object.assign({},...ws.map(k=>projectedOvertime(x,k)))]));const amount=ds.reduce((t,d)=>t+people.reduce((s,x)=>s+hrs(ranges(p[d]?.[x.id]?.t||'')),0),0);
 return title('Calendario','Genera una bozza per il mese, poi correggi i turni sulla griglia.',`<button data-action="generate" class="primary">Genera il mese</button>`)+
 `<div class="summary"><div class="stat"><strong>${people.length}</strong>Persone</div><div class="stat"><strong>${hm(amount)}</strong>Ore ${full?'nel mese':'nella settimana'}</div><div class="stat"><strong>${Object.keys(p).length?flags.length:'—'}</strong>Avvisi nel mese${flags.some(criticalIssue)?'<small class="stat-critical">'+flags.filter(criticalIssue).length+' da sistemare</small>':''}</div></div>`+
 `<div class="card"><div class="inside actions cal-toolbar"><div class="cal-controls"><div class="month-nav" role="group" aria-label="Mese del calendario"><button data-action="month-prev" aria-label="Mese precedente" ${month==='2020-01'?'disabled':''}>‹</button><button data-action="choose-month" aria-haspopup="dialog">${humanMonth()}</button><button data-action="month-next" aria-label="Mese successivo" ${month==='2099-12'?'disabled':''}>›</button></div><div class="switcher" role="group" aria-label="Vista del calendario"><button data-action="view-week" aria-pressed="${view==='week'}">Settimana</button><button data-action="view-month" aria-pressed="${view==='month'}">Mese</button></div></div>${full?'':`<div class="actions"><button aria-label="Settimana precedente" data-action="prev" ${week===0?'disabled':''}>‹</button><strong>${nice(groupDays[0])} – ${nice(groupDays.at(-1))}</strong><button aria-label="Settimana successiva" data-action="next" ${week>=ws.length-1?'disabled':''}>›</button></div>`}<button data-action="print">Stampa / PDF del mese</button></div><div class="tablewrap"><table><thead><tr><th>Giorno</th>${people.map(x=>'<th>'+esc(x.name)+'</th>').join('')}</tr></thead><tbody>${ds.map((d,i)=>`<tr class="${dow(d)>=5?'weekend ':''}${flags.some(i=>i.d===d&&criticalIssue(i))?'has-critical':''}"><td><button class="daylink" data-action="repair" data-date="${d}" aria-label="Copertura del ${nice(d)}"><strong>${WEEK[dow(d)].slice(0,3)}</strong> ${nice(d)}</button>${calendarAlerts(flags.filter(x=>x.d===d&&(x.type==='coverage'||x.type==='absence')),nice(d))}</td>${people.map(x=>{const c=p[d]?.[x.id],t=c?.t,extra=estimates[x.id]?.[d]||0;return `<td><button class="cell ${t?'':c?.leave?'leave-cell':'off'} ${c?.locked?'locked':''}" data-action="cell" data-id="${x.id}" data-date="${d}" ${x.historical||!inTeam(x,d)&&!meaningful(c)?'disabled':''} aria-label="${esc(x.name+', '+nice(d)+': '+(t||(c?.leave?'Ferie':'nessun turno'))+(c?.overtime?', '+minuteLabel(c.overtime)+' di straordinario confermato':extra?', '+minuteLabel(extra)+' extra da confermare':'')+(c?.locked?', bloccato':''))}">${turniCellText(c,x,d,!!p[d],extra)}${c?.locked?lockedMark:''}</button></td>`}).join('')}</tr>${i===ds.length-1||weekKey(ds[i+1])!==weekKey(d)?`<tr class="weekTotal"><td>Totale sett.${calendarAlerts(flags.filter(x=>x.type==='week'&&x.d===weekKey(d)),'Settimana del '+nice(weekKey(d)))}</td>${people.map(x=>weekHours(weekKey(d),x)).join('')}</tr>`:''}`).join('')}</tbody></table></div><p class="example" style="margin-top:10px">Tocca un turno per modificarlo. Tocca la data per vedere le fasce orarie e sistemare la copertura. ${archive?'Il mese si salva nell’archivio della sede.':'Il mese si salva da solo su questo browser.'}</p>${(full||week===ws.length-1)?calendarAlerts(flags.filter(x=>x.type==='weekend'),'Riposi nel mese'):''}</div>`+(full?monthReport(all):'')}
@@ -144,7 +160,7 @@ function rules(){return title('Copertura','Imposta una settimana tipo e cambia s
 `<div class="card"><h2>Quante persone servono?</h2><p class="muted">Imposta gli orari e il numero di persone per giorno. Se il numero cambia durante la giornata, puoi aggiungere un’altra fascia.</p><div class="coverdays">${WEEK.map((x,i)=>`<button data-action="simple-coverage" data-id="${i}"><strong>${x}</strong><span>${coverageLabel(state.base[i])}</span><span class="coveredit">Modifica</span></button>`).join('')}</div></div>
 <div class="card"><h2>Eccezioni</h2><form id="new-exception" class="actions"><label>Data <input name="date" type="date" value="${month}-01" required></label><button>Imposta giorno</button></form><div class="actions" style="margin-top:10px">${Object.keys(state.exceptions).sort().map(d=>`<button data-action="simple-coverage" data-date="${d}">${nice(d)} ${d.slice(0,4)}</button>`).join('')}</div></div>
 <div class="card"><div class="inside"><h2>Turni utilizzabili</h2><button data-action="template">Aggiungi un turno</button></div><p class="muted">Il generatore sceglie tra questi orari. Puoi usare orari diversi quando correggi una cella a mano.</p>${state.templates.map((t,i)=>`<div class="inside"><span><strong>${esc(t.name)}</strong> · ${esc(t.t)} · ${hm(hrs(ranges(t.t)))}</span><button data-action="template" data-id="${i}">Modifica</button></div>`).join('')}</div>`}
-function render(){document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));root.innerHTML=printing?printCalendar():tab==='plan'?calendar():tab==='team'?team():rules()}
+function render(){document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));root.innerHTML=tab==='plan'?calendar():tab==='team'?team():rules()}
 function openDialog(body,fn,submit='Salva'){modal.innerHTML='<form>'+body+'<div class="actions"><button class="primary">'+submit+'</button><button type="button" data-close>Annulla</button></div><p id="err" role="alert"></p></form>';modal.querySelector('[data-close]').onclick=()=>modal.close();modal.querySelector('form').onsubmit=e=>{e.preventDefault();try{if(fn(new FormData(e.target))===false)return;save();modal.close();render()}catch(x){modal.querySelector('#err').textContent=x.message}};modal.showModal()}
 function shiftEditor(value){return `<div class="time-editor" data-time-editor><div data-time-rows></div><button class="quiet-action" type="button" data-add-part>+ Aggiungi seconda fascia</button></div>`}
 function setupShiftEditor(value){const box=modal.querySelector('[data-time-editor]'),rows=box.querySelector('[data-time-rows]'),add=box.querySelector('[data-add-part]');function row(part=[],i=0){const end=part[1]===1440?'00:00':part[1]==null?'':format(part[1]);return `<div class="time-part"><label>Dalle <input aria-label="Dalle, fascia ${i+1}" name="start" type="time" value="${part[0]==null?'':format(part[0])}"></label><label>Alle <input aria-label="Alle, fascia ${i+1}" name="end" type="time" value="${end}"></label>${i?'<button class="quiet-action remove-part" type="button" aria-label="Rimuovi fascia">×</button>':''}</div>`}

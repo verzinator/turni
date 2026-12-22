@@ -165,3 +165,9 @@
   .print-sheet .print-week + .print-week::before {content:"";display:table-row;height:9pt}
   .print-report tbody th[scope=row] {font-size:9pt}
 }
+
+#print-root {display:none}
+@media print {
+  .print-ready #root {display:none!important}
+  .print-ready #print-root {display:block}
+}
