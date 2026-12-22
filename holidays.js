@@ -1,5 +1,5 @@
 /* Approved days are read from the private archive, not copied into editable shift records. */
-function makeHolidays({client,root,modal,say,roster,hasConflict,preview,redraw,ready}) {
+function makeHolidays({client,root,modal,say,roster,hasConflict,preview,redraw,ready,organization}) {
   let site=null, manager=false, year=new Date().getFullYear(), data=null, approved=new Set(), version=0, busy=false, failure='';
   const t=new Intl.DateTimeFormat('it-IT',{weekday:'short',day:'numeric',month:'long',timeZone:'Europe/Rome'});
   const date=d=>t.format(new Date(d+'T12:00:00Z'));
@@ -84,7 +84,7 @@ function makeHolidays({client,root,modal,say,roster,hasConflict,preview,redraw,r
     const settings=section('Regole della sede',
       '<form data-holiday-form="quota" class="holiday-form"><label>Massimo di riposi approvati a persona nel '+year+'<input name="quota" type="number" min="0" max="366" placeholder="Nessun limite" value="'+(data.quota??'')+'"></label><button>Salva limite</button></form><p class="example">Vuoto = senza limite. Le richieste in attesa non contano.</p>'+
       '<form data-holiday-form="custom" class="holiday-form"><label>Nome festività<input name="name" maxlength="80" required placeholder="Es. Santo patrono"></label><label>Data<input name="day" type="date" min="'+(year===Number(today().slice(0,4))?today():year+'-01-01')+'" max="'+year+'-12-31" required></label><button>Aggiungi festività</button></form>');
-    const links=section('Accessi dei dipendenti',
+    const links=organization?.()?'':section('Accessi dei dipendenti',
       '<p class="example">Collega un account già creato e confermato a una persona in Squadra. Il dipendente vedrà solo le proprie richieste.</p>'+
       '<form data-holiday-form="link" class="holiday-form"><label>Dipendente<select name="person_id" required><option value="">Scegli…</option>'+[...team.values()].filter(p=>!data.linked.includes(p.id)&&(!p.end||p.end>=today())).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')+'</select></label><label>Email dell’account<input type="email" name="email" required></label><button>Collega</button></form>'+
       list(data.linked.map(id=>row('<strong>'+personName(id)+'</strong>',action('unlink','Scollega'),'data-holiday-person="'+esc(id)+'"'))));

@@ -1,5 +1,5 @@
 /* A site is opened only after sign-in and membership verification by Postgres. */
-function makeArchive({client, freshState, getState, setState, render, say, root, modal, resetView, getLocal, holidays, publication}) {
+function makeArchive({client, freshState, getState, setState, render, say, root, modal, resetView, getLocal, holidays, publication, organization}) {
   const panel=document.querySelector('#archive-controls'), nav=document.querySelector('header nav');
   let user=null, sites=[], site=null, records=new Map(), baseline=new Map(), busy=false, blocked=false, queue=Promise.resolve(), pending=0;
   let epoch=0;
@@ -69,7 +69,7 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
   const gear='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m9.2 3.9.4-1.4h4.8l.4 1.4.3 1.4a7 7 0 0 1 1.2.7l1.4-.5 1.4-.4 2.4 4.1-1 1.1-1.1 1a7 7 0 0 1 0 1.4l1.1 1 1 1.1-2.4 4.1-1.4-.4-1.4-.5a7 7 0 0 1-1.2.7l-.3 1.4-.4 1.4H9.6l-.4-1.4-.3-1.4a7 7 0 0 1-1.2-.7l-1.4.5-1.4.4-2.4-4.1 1-1.1 1.1-1a7 7 0 0 1 0-1.4l-1.1-1-1-1.1 2.4-4.1 1.4.4 1.4.5a7 7 0 0 1 1.2-.7l.3-1.4Z"/></svg>';
   function chrome() {
     nav.hidden=false; nav.style.display='';
-    for(const b of nav.querySelectorAll('button')) b.hidden=site.employee?!['published','holidays'].includes(b.dataset.tab):b.dataset.tab==='published';
+    for(const b of nav.querySelectorAll('button')) b.hidden=site.employee?!['published','holidays'].includes(b.dataset.tab):b.dataset.tab==='published'||b.dataset.tab==='organization'&&!organization?.available();
     panel.innerHTML='<button class="archive-settings" type="button" data-settings aria-haspopup="dialog" aria-label="Impostazioni archivio" title="Impostazioni archivio">'+gear+'<span aria-hidden="true" class="archive-status-dot"></span></button><span data-live class="sr-only" role="status"></span>';
     panel.querySelector('[data-settings]').onclick=()=>settings();
     status('Archivio privato');
@@ -130,7 +130,7 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
   async function selectSite(id,reset=false) {
     busy=true;blocked=false;hideApp();if(modal.open)modal.close();
     const next=sites.find(x=>x.id===id);
-    holidays?.reset();publication?.reset();
+    holidays?.reset();publication?.reset();organization?.reset();
     const attempt=epoch;
     root.textContent='Carico i turni…';
     try {
@@ -139,16 +139,16 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
       if(error)throw error;
       site=next;apply(data);
       if(reset||next.employee)resetView(next.employee);
-      busy=false;chrome();
-      await Promise.all([holidays?.open(next,!next.employee),publication?.open(next)]);
-      if(attempt===epoch)render();
+      busy=false;
+      await Promise.all([holidays?.open(next,!next.employee),publication?.open(next),organization?.open(next)]);
+      if(attempt===epoch){chrome();render();}
     }catch{if(attempt!==epoch)return;busy=false;site=null;root.innerHTML='<section class="card"><p>Non sono riuscito ad aprire l’archivio.</p><button data-reload>Riprova</button> <button data-logout>Esci</button></section>';root.querySelector('[data-reload]').onclick=()=>selectSite(id,reset);logoutButton(root);}
   }
-  async function openUser(session,force=false) {
+  async function openUser(session,force=false,preferred=null) {
     const current=session?.user?.id||null;
     if(!force&&user===current&&current)return;
     const attempt=++epoch;
-    user=current;site=null;blocked=false;holidays?.reset();publication?.reset();if(modal.open)modal.close();setState(empty());
+    user=current;site=null;blocked=false;holidays?.reset();publication?.reset();organization?.reset();if(modal.open)modal.close();setState(empty());
     if(!user){signedOut();return;}
     hideApp();root.textContent='Carico le sedi…';
     try{
@@ -159,7 +159,7 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
       if(attempt!==epoch)return;
       sites=[...data,...extra.filter(e=>!data.some(s=>s.id===e.id)).map(e=>({...e,employee:true}))];
       if(!sites.length){root.innerHTML='<section class="card"><h1>Nessuna sede assegnata</h1><p class="muted">Chiedi a chi gestisce Turni di assegnarti una sede.</p><button data-reload>Riprova</button> <button data-logout>Esci</button></section>';root.querySelector('[data-reload]').onclick=()=>openUser(session,true);logoutButton(root);return;}
-      await selectSite(sites[0].id);
+      await selectSite(sites.some(s=>s.id===preferred)?preferred:sites[0].id);
     }catch{if(attempt!==epoch)return;root.innerHTML='<section class="card"><p>Non sono riuscito a caricare le sedi.</p><button data-reload>Riprova</button> <button data-logout>Esci</button></section>';root.querySelector('[data-reload]').onclick=()=>openUser(session,true);logoutButton(root);}
   }
   function reload() {
@@ -190,5 +190,5 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
     hideApp();root.textContent='Carico Turni…';
     client.auth.onAuthStateChange((_,session)=>setTimeout(()=>openUser(session),0));
   }
-  return {start,save,active,revision:p=>records.get(p),employee:()=>Boolean(site?.employee),ready:()=>!busy&&!pending&&!blocked,siteName:()=>site?.name||''};
+  return {start,save,active,switchSite:async(id,all)=>{if(!active()||pending||blocked)return;if(all){const {data}=await client.auth.getSession();if(data?.session)await openUser(data.session,true,id);}else if(sites.some(s=>s.id===id))await selectSite(id);},revision:p=>records.get(p),employee:()=>Boolean(site?.employee),ready:()=>!busy&&!pending&&!blocked,siteName:()=>site?.name||''};
 }

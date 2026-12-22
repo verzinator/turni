@@ -219,3 +219,10 @@ header nav button[hidden] {display:none!important}
 .pub-approved {background:#f8d9dc;color:#821e29}
 .pub-team th,.pub-team td {min-width:106px}
 .pub-team th[scope="row"] {text-align:left;background:#fff;position:sticky;left:0;z-index:1}
+
+.org-row{gap:1rem;padding:.65rem 0;border-top:1px solid var(--line,#dedbd2)}
+.org-row>div{min-width:0;overflow-wrap:anywhere}
+.org-row p{margin:.25rem 0 0}
+.invite-page{max-width:37rem;margin:2rem auto;padding:0 1rem}
+.invite-page h1{margin-top:0}
+.invite-page .actions{margin-top:1rem}
