@@ -171,3 +171,21 @@
   .print-ready #root {display:none!important}
   .print-ready #print-root {display:block}
 }
+
+.holiday-card{padding:18px;margin-block:0 16px}
+.holiday-card h2{margin:0 0 12px}
+.holiday-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;align-items:start}
+.holiday-list{list-style:none;padding:0;margin:0}
+.holiday-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #e6e1d6}
+.holiday-row:last-child{border:0}
+.holiday-row small{display:block;color:#575c52}
+.holiday-row .actions{margin:0}
+.holiday-badge{font-size:.8rem;background:#efede7;padding:3px 8px;border-radius:20px;white-space:nowrap}
+.holiday-badge.status-approved{background:#e2ecdf;color:#244333}
+.holiday-badge.status-pending{background:#f9edce;color:#67441a}
+.holiday-form{display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px;margin-top:12px}
+.holiday-form label{flex:1 1 145px;margin:0}
+.holiday-feedback:empty{display:none}
+.holiday-feedback,.holiday-row .holiday-feedback{color:#8f2d2b}
+.cell:disabled:has(.cell-duration){opacity:1}
+@media(max-width:720px){.holiday-grid{display:block}.holiday-row{flex-wrap:wrap}}
