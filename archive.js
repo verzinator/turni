@@ -1,5 +1,5 @@
 /* A site is opened only after sign-in and membership verification by Postgres. */
-function makeArchive({client, freshState, getState, setState, render, say, root, modal, resetView, getLocal, holidays, publication, organization}) {
+function makeArchive({client, freshState, getState, setState, render, say, root, modal, resetView, getLocal, holidays, publication, organization, transfers}) {
   const panel=document.querySelector('#archive-controls'), nav=document.querySelector('header nav');
   let user=null, sites=[], site=null, records=new Map(), baseline=new Map(), busy=false, blocked=false, queue=Promise.resolve(), pending=0;
   let epoch=0;
@@ -24,13 +24,17 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
   function normalizeCell(c) {
     const t=shift(c.t), b=turniBreakdown({t:t??'',overtime:c.overtime,leave:c.leave});
     const previous=c.absence===true?shift(c.previous):null;
-    return {t,...(t&&Number.isSafeInteger(c.addedAt)&&c.addedAt>0?{addedAt:c.addedAt}:{}),locked:c.locked===true||!!b.leave||!!b.extra,...(b.leave?{leave:b.leave}:{}),...(b.extra?{overtime:b.extra}:{}),...(c.absence===true?{absence:true,previous:previous??''}:{})};
+    return {t,...(typeof c.transfer==='string'&&/^[a-f0-9-]{36}$/.test(c.transfer)?{transfer:c.transfer,
+      ...(c.away?{away:text(c.away,100)}:{}),...(c.guest?{guest:text(c.guest,60),fromSite:text(c.fromSite,100)}:{})}:{}),...(t&&Number.isSafeInteger(c.addedAt)&&c.addedAt>0?{addedAt:c.addedAt}:{}),locked:c.locked===true||!!b.leave||!!b.extra,...(b.leave?{leave:b.leave}:{}),...(b.extra?{overtime:b.extra}:{}),...(c.absence===true?{absence:true,previous:previous??''}:{})};
   }
   function clean(raw) {
     const out=empty();
     if(!rec(raw))return out;
     if(Array.isArray(raw.people))out.people=raw.people.filter(p=>rec(p)&&id(p.id)).slice(0,200).map(p=>({
-      id:p.id,name:text(p.name,60),hours:number(p.hours,84,40),rest:number(p.rest,7,2),sat:number(p.sat,5),sun:number(p.sun,5),
+      id:p.id,name:text(p.name,60),
+      ...(p.first?{first:text(p.first,60)}:{}),...(p.last?{last:text(p.last,60)}:{}),
+      ...(typeof p.email==='string'&&p.email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)?{email:p.email}:{}),
+      hours:number(p.hours,84,40),rest:number(p.rest,7,2),sat:number(p.sat,5),sun:number(p.sun,5),
       fixed:Array.isArray(p.fixed)?p.fixed.filter(n=>Number.isInteger(n)&&n>=0&&n<=6):[],
       absent:Array.isArray(p.absent)?p.absent.filter(date):[],
       ...(date(p.end)?{end:p.end}:{}),
@@ -130,7 +134,7 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
   async function selectSite(id,reset=false) {
     busy=true;blocked=false;hideApp();if(modal.open)modal.close();
     const next=sites.find(x=>x.id===id);
-    holidays?.reset();publication?.reset();organization?.reset();
+    holidays?.reset();publication?.reset();organization?.reset();transfers?.reset();
     const attempt=epoch;
     root.textContent='Carico i turni…';
     try {
@@ -140,7 +144,7 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
       site=next;apply(data);
       if(reset||next.employee)resetView(next.employee);
       busy=false;
-      await Promise.all([holidays?.open(next,!next.employee),publication?.open(next),organization?.open(next)]);
+      await Promise.all([holidays?.open(next,!next.employee),publication?.open(next),organization?.open(next),transfers?.open(next)]);
       if(attempt===epoch){chrome();render();}
     }catch{if(attempt!==epoch)return;busy=false;site=null;root.innerHTML='<section class="card"><p>Non sono riuscito ad aprire l’archivio.</p><button data-reload>Riprova</button> <button data-logout>Esci</button></section>';root.querySelector('[data-reload]').onclick=()=>selectSite(id,reset);logoutButton(root);}
   }
@@ -148,7 +152,7 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
     const current=session?.user?.id||null;
     if(!force&&user===current&&current)return;
     const attempt=++epoch;
-    user=current;site=null;blocked=false;holidays?.reset();publication?.reset();organization?.reset();if(modal.open)modal.close();setState(empty());
+    user=current;site=null;blocked=false;holidays?.reset();publication?.reset();organization?.reset();transfers?.reset();if(modal.open)modal.close();setState(empty());
     if(!user){signedOut();return;}
     hideApp();root.textContent='Carico le sedi…';
     try{
@@ -165,7 +169,7 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
   function reload() {
     if(!site||busy||pending||modal.open)return;
     if(blocked&&!confirm('Ricaricare i turni online? Le modifiche non salvate in questa scheda andranno perse.'))return;
-    selectSite(site.id);
+    return selectSite(site.id);
   }
   function save() {
     if(!active()||blocked){say('Archivio non salvato. Ricarica i dati prima di continuare.');return false;}
@@ -190,5 +194,5 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
     hideApp();root.textContent='Carico Turni…';
     client.auth.onAuthStateChange((_,session)=>setTimeout(()=>openUser(session),0));
   }
-  return {start,save,active,switchSite:async(id,all)=>{if(!active()||pending||blocked)return;if(all){const {data}=await client.auth.getSession();if(data?.session)await openUser(data.session,true,id);}else if(sites.some(s=>s.id===id))await selectSite(id);},revision:p=>records.get(p),employee:()=>Boolean(site?.employee),ready:()=>!busy&&!pending&&!blocked,siteName:()=>site?.name||''};
+  return {start,save,active,reload,switchSite:async(id,all)=>{if(!active()||pending||blocked)return;if(all){const {data}=await client.auth.getSession();if(data?.session)await openUser(data.session,true,id);}else if(sites.some(s=>s.id===id))await selectSite(id);},revision:p=>records.get(p),employee:()=>Boolean(site?.employee),ready:()=>!busy&&!pending&&!blocked,siteName:()=>site?.name||''};
 }

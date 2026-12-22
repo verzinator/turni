@@ -11,7 +11,7 @@ function turniTotals(person,dateKeys,monthPlans){
   return total;
 }
 function turniTimeline(cells,people,needs){
-  const rows=people.map(p=>({p,cell:cells[p.id],ranges:ranges(cells[p.id]?.t||'')}));
+  const rows=people.map(p=>({p,cell:cells[p.id],ranges:ranges(cells[p.id]?.away?'':cells[p.id]?.t||'')}));
   const all=rows.flatMap(row=>row.ranges), anchors=[...all.flat(),...needs.flatMap(x=>[x.a,x.b])];
   const start=anchors.length?Math.max(0,Math.floor(Math.min(...anchors)/60)*60):540;
   const end=anchors.length?Math.min(1440,Math.ceil(Math.max(...anchors)/60)*60):1140;

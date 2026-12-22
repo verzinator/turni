@@ -54,18 +54,23 @@ function makeOrganization({client,root,modal,esc,roster,ready,say,redraw,team,re
     const copy=modal.querySelector('[data-org-copy]');
     if(copy)copy.onclick=async()=>{try{await navigator.clipboard.writeText(link.href);say('Link copiato.');}catch{modal.querySelector('input').select();say('Copia il link selezionato.');}};
   }
-  root.addEventListener('change',e=>{if(e.target.matches('[data-org-site]')&&current)refresh(e.target.value,false);});
-  root.addEventListener('click',e=>{
-    const b=e.target.closest('[data-org]');if(!b||!data)return;
-    const action=b.dataset.org,i=Number(b.dataset.index);
-    if(action==='invite'){
+  function invitePerson(id){
+    if(!data||!ready()){say('Aspetta il salvataggio prima di invitare.');return;}
       const people=roster().filter(p=>inTeam(p,dateKey(new Date()))&&!data.people.some(x=>x.person===p.id));
-      const f=form('Invita una persona',`<p class="muted">${esc(current.name)}. Aggiungi prima la persona in Squadra se non è ancora nell’elenco.</p><button type="button" data-org-team>Apri Squadra</button><label>Ruolo<select name="role"><option value="employee">Dipendente</option>${data.admin?'<option value="manager">Responsabile</option>':''}</select></label><label data-org-person>Persona<select name="person" required><option value="">Scegli…</option>${people.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label><label>Email<input type="email" name="email" required maxlength="254"></label>`, 'Crea invito',async values=>{
+      const f=form('Invita una persona',`<p class="muted">${esc(current.name)}. Aggiungi prima la persona in Personale se non è ancora nell’elenco.</p><button type="button" data-org-team>Apri Personale</button><label>Ruolo<select name="role"><option value="employee">Dipendente</option>${data.admin?'<option value="manager">Responsabile</option>':''}</select></label><label data-org-person>Persona<select name="person" required><option value="">Scegli…</option>${people.map(p=>`<option value="${esc(p.id)}" ${p.id===id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label><label>Email<input type="email" name="email" required maxlength="254" value="${esc(people.find(p=>p.id===id)?.email||'')}"></label>`, 'Crea invito',async values=>{
         const result=await change('invite',Object.fromEntries(values));
         await inviteResult(result.token);
       });
       f.querySelector('[data-org-team]').onclick=()=>{modal.close();team();};
       f.querySelector('[name=role]').onchange=ev=>{const hidden=ev.target.value==='manager';f.querySelector('[data-org-person]').hidden=hidden;f.querySelector('[name=person]').disabled=hidden;};
+      f.querySelector('[name=person]').onchange=ev=>{const p=people.find(p=>p.id===ev.target.value);if(p?.email)f.querySelector('[name=email]').value=p.email;};
+  }
+  root.addEventListener('change',e=>{if(e.target.matches('[data-org-site]')&&current)refresh(e.target.value,false);});
+  root.addEventListener('click',e=>{
+    const b=e.target.closest('[data-org]');if(!b||!data)return;
+    const action=b.dataset.org,i=Number(b.dataset.index);
+    if(action==='invite'){
+      invitePerson();
     }else if(['new_site','rename_site','rename_org'].includes(action)){
       const title=action==='new_site'?'Aggiungi sede':action==='rename_site'?'Rinomina sede':'Rinomina azienda';
       const value=action==='new_site'?'':action==='rename_site'?current.name:data.name;
@@ -76,5 +81,5 @@ function makeOrganization({client,root,modal,esc,roster,ready,say,redraw,team,re
       form(title,`<p>${esc(target.email)} · ${esc(current.name)}. I turni già salvati non cambiano.</p>`,'Conferma',async()=>{await change(action,target);modal.close();await sync();say('Accesso aggiornato.');});
     }
   });
-  return {open,reset,markup,available:()=>Boolean(data)};
+  return {open,reset,markup,invitePerson,available:()=>Boolean(data),personAccess:p=>data?.people.some(a=>a.person===p.id)?'active':data?.invites.some(a=>a.role==='employee'&&(a.person===p.id||p.email&&a.email?.toLowerCase()===p.email.toLowerCase()))?'pending':'none'};
 }

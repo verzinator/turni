@@ -7,7 +7,7 @@ function makePublication({client,root,modal,redraw,ready,revision,say,getMonth})
   const monthTitle=m=>new Intl.DateTimeFormat('it',{month:'long',year:'numeric',timeZone:tz}).format(new Date(m+'-01T12:00:00Z'));
   const longDay=d=>dateTitle.format(new Date(d+'T12:00:00Z'));
   const hour=s=>String(s??'').replace(/-/g,'–').replace(/ \+ /g,' / ');
-  const caption=c=>c?.type==='work'?hour(c.time):({rest:'Riposo',approved:'Riposo approvato',leave:'Ferie',absence:'Assenza'}[c?.type]||'Nessun orario pubblicato');
+  const caption=c=>c?.type==='away'?c.site+' · '+hour(c.time):c?.type==='work'?hour(c.time):({rest:'Riposo',approved:'Riposo approvato',leave:'Ferie',absence:'Assenza'}[c?.type]||'Nessun orario pubblicato');
   const stamp=t=>timestamp.format(new Date(t));
   const valid=s=>/^20[2-9][0-9]-(0[1-9]|1[0-2])$/.test(s);
   function reset(){tx++;site=null;data=null;busy=false;error='';mode='mine';}
