@@ -189,3 +189,16 @@
 .holiday-feedback,.holiday-row .holiday-feedback{color:#8f2d2b}
 .cell:disabled:has(.cell-duration){opacity:1}
 @media(max-width:720px){.holiday-grid{display:block}.holiday-row{flex-wrap:wrap}}
+
+/* A checked calendar means approved time off, not a coverage error. */
+.cell.approved-rest:disabled {
+  color:#821e29;background:#f8d9dc;border:1px solid #bc5961;
+  opacity:1;cursor:default;
+}
+.approved-rest-label {display:inline-flex;align-items:center;justify-content:center;gap:6px;line-height:1.2;font-weight:650}
+.approved-rest-label svg {flex:none}
+@media print {
+  .print-roster td.print-approved-rest {color:#821e29;background:#f8d9dc;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .print-approved-rest .approved-rest-label {gap:3px}
+  .print-approved-rest svg {width:11px;height:11px}
+}
