@@ -184,5 +184,5 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
     hideApp();root.textContent='Carico Turni…';
     client.auth.onAuthStateChange((_,session)=>setTimeout(()=>openUser(session),0));
   }
-  return {start,save,active};
+  return {start,save,active,siteName:()=>site?.name||''};
 }

@@ -120,3 +120,41 @@
 .extra-mark svg{flex:none}
 .extra-confirmed{background:#e7ede3;border-color:#aabfab;color:#284435}
 @media print{.extra-confirmed{background:transparent;color:#272a23;border:0;padding:0;font-size:7pt}.extra-mark svg{width:9pt;height:9pt}}
+
+@media print {
+  @page {size:A4 landscape;margin:12mm}
+  :root,body {background:#fff!important;color:#272a23;font-size:10pt}
+  #root {padding:0;margin:0}
+  .print-sheet {break-after:page;padding:0;line-height:1.2}
+  .print-sheet:last-child {break-after:auto}
+  .print-top {display:flex;justify-content:space-between;align-items:flex-end;column-gap:12pt;padding-bottom:7pt;margin-bottom:8pt;border-bottom:1.8pt solid #284435;break-inside:avoid}
+  .print-eyebrow {color:#284435;font-size:8pt;letter-spacing:.085em;font-weight:760;text-transform:uppercase;margin:0 0 2pt}
+  .print-top h1 {margin:0;font-size:24pt;line-height:1.06;letter-spacing:-.03em}
+  .print-meta {text-align:right;font-size:9pt;white-space:nowrap}
+  .print-meta small {display:block;color:#54574e;font-size:8pt;margin-top:2pt}
+  .print-sheet table {width:100%;border-collapse:collapse;table-layout:fixed;font-size:8.5pt;margin:0}
+  .print-sheet th,.print-sheet td {position:static;background:#fff;box-shadow:none;padding:3pt 5pt;vertical-align:middle;border:0;border-bottom:.55pt solid #d5d2c8;white-space:normal;overflow-wrap:anywhere}
+  .print-sheet thead th {color:#284435;background:#e7ede3;border-top:.7pt solid #749084;border-bottom:.85pt solid #749084;font-weight:750}
+  .print-date-col {width:78pt}
+  .print-sheet .print-weekend th {border-left:2pt solid #8a9385}
+  .print-sheet .print-weekend th,.print-sheet .print-weekend td {background:#f8f6f1}
+  .print-sheet tbody th[scope=row] {text-align:left;font-weight:630}
+  .print-times {display:block;font-variant-numeric:tabular-nums;font-weight:710}
+  .print-times span {display:inline-block;white-space:nowrap}
+  .print-times .print-separator {margin:0 2pt;color:#54574e;font-weight:450}
+  .print-dense .print-date-col {width:64pt}
+  .print-dense .print-roster {font-size:8pt}
+  .print-dense .print-roster th,.print-dense .print-roster td {padding:2pt 4pt}
+  .print-dense td small {font-size:7.25pt}
+  .print-sheet td small {font-size:7.5pt;color:#474b41;display:block;margin-top:1pt}
+  .print-status {color:#4a4b41;font-weight:540}
+  .print-leave {border-bottom:.65pt solid #735525;color:#684c1e;font-weight:710}
+  .print-overtime {font-weight:750}
+  .print-sheet .print-total th,.print-sheet .print-total td {background:#e7ede3;border-top:.85pt solid #749084;border-bottom:.85pt solid #749084}
+  .print-sheet .print-total .week-partial {display:inline-block;font-size:7pt}
+  .print-report {break-inside:avoid;margin-top:9pt}
+  .print-report h2 {font-size:14pt;margin:0 0 4pt}
+  .print-report tbody th,.print-report tbody td {padding:2pt 5pt}
+  .print-note {color:#474b41;font-size:7.5pt;margin:5pt 0 0}
+  .print-sheet thead th,.print-weekend th,.print-weekend td,.print-total th,.print-total td {-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
