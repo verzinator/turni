@@ -24,7 +24,7 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
   function normalizeCell(c) {
     const t=shift(c.t), b=turniBreakdown({t:t??'',overtime:c.overtime,leave:c.leave});
     const previous=c.absence===true?shift(c.previous):null;
-    return {t,locked:c.locked===true||!!b.leave||!!b.extra,...(b.leave?{leave:b.leave}:{}),...(b.extra?{overtime:b.extra}:{}),...(c.absence===true?{absence:true,previous:previous??''}:{})};
+    return {t,...(t&&Number.isSafeInteger(c.addedAt)&&c.addedAt>0?{addedAt:c.addedAt}:{}),locked:c.locked===true||!!b.leave||!!b.extra,...(b.leave?{leave:b.leave}:{}),...(b.extra?{overtime:b.extra}:{}),...(c.absence===true?{absence:true,previous:previous??''}:{})};
   }
   function clean(raw) {
     const out=empty();

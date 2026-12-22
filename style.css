@@ -115,3 +115,8 @@
 .copy-day small{display:block;color:var(--muted);font-weight:500}
 .copy-day input:disabled+span{color:var(--muted)}
 .cell:disabled,.timeline-name:disabled{cursor:default}
+
+.extra-mark{display:flex;width:fit-content;align-items:center;gap:4px;margin-top:5px;border:1px solid #d5bd85;background:#fff2cf;color:#654309;border-radius:6px;padding:2px 5px;font-size:.73rem;line-height:1.25;font-weight:700}
+.extra-mark svg{flex:none}
+.extra-confirmed{background:#e7ede3;border-color:#aabfab;color:#284435}
+@media print{.extra-confirmed{background:transparent;color:#272a23;border:0;padding:0;font-size:7pt}.extra-mark svg{width:9pt;height:9pt}}
