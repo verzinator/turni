@@ -158,3 +158,10 @@
   .print-note {color:#474b41;font-size:7.5pt;margin:5pt 0 0}
   .print-sheet thead th,.print-weekend th,.print-weekend td,.print-total th,.print-total td {-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+@media print {
+  .print-sheet .print-roster thead th {padding:6pt 5pt;font-size:10pt;line-height:1.15;vertical-align:top}
+  .print-sheet.print-dense .print-roster thead th {padding:6pt 4pt}
+  .print-sheet .print-week + .print-week::before {content:"";display:table-row;height:9pt}
+  .print-report tbody th[scope=row] {font-size:9pt}
+}
