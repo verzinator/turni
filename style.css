@@ -291,3 +291,31 @@ dialog.turni-tour::backdrop { background:transparent }
 .tour-bottom .primary{margin-left:auto}
 @media (max-width:380px){.tour-panel{padding:16px}.tour-bottom{gap:6px}.tour-bottom button{padding:8px 10px}}
 @media print{dialog.turni-tour{display:none!important}}
+
+/* Manager navigation: daily work first, administration second. */
+#main-nav{gap:4px;flex-wrap:nowrap;min-width:0}
+#main-nav .nav-primary,#main-nav .nav-more-area,#main-nav .nav-more-panel,#main-nav .nav-month,#main-nav .nav-management{display:flex;align-items:center;gap:4px}
+#main-nav .nav-management{border-left:1px solid var(--line);margin-left:8px;padding-left:12px}
+#main-nav button[data-tab]{white-space:nowrap}
+#main-nav .nav-menu-label,#main-nav .nav-more-button{display:none}
+#main-nav[data-employee=true] .nav-more-area{display:none}
+@media(min-width:701px) and (max-width:1330px){body>header{flex-wrap:wrap;gap:8px 18px}body>header>nav{order:3;flex:0 0 100%}body>header>#archive-controls{margin-left:auto}}
+@media(max-width:700px){
+  body>header{flex-wrap:wrap;gap:7px 12px}
+  body>header>nav{order:3;flex:0 0 100%}
+  body>header>#archive-controls{margin-left:auto}
+  #main-nav{justify-content:flex-start;gap:3px}
+  #main-nav .nav-primary{gap:2px;min-width:0}
+  #main-nav button[data-tab],#main-nav .nav-more-button{font-size:.875rem;padding:7px 6px;min-height:42px}
+  #main-nav .nav-more-area{position:relative;margin-left:auto;flex:none}
+  #main-nav .nav-more-button{display:inline-flex;align-items:center;justify-content:center;gap:3px}
+  #main-nav .nav-more-button.nav-current{background:var(--soft);color:var(--accent)}
+  #main-nav .nav-more-button[aria-expanded=true]{border-color:var(--line)}
+  #main-nav .nav-more-panel{display:none;position:absolute;right:0;top:calc(100% + 7px);z-index:25;width:min(245px,calc(100vw - 32px));background:white;border:1px solid var(--line);border-radius:13px;padding:8px;box-shadow:0 8px 24px #28392b26;align-items:stretch}
+  #main-nav .nav-more-button[aria-expanded=true]+.nav-more-panel{display:flex;flex-direction:column;gap:8px}
+  #main-nav .nav-month,#main-nav .nav-management{display:flex;flex-direction:column;align-items:stretch;gap:2px}
+  #main-nav .nav-management{border-left:0;border-top:1px solid var(--line);margin:0;padding:7px 0 0}
+  #main-nav .nav-menu-label{display:block;color:var(--muted);font-size:.73rem;font-weight:650;padding:4px 8px}
+  #main-nav .nav-more-panel button{width:100%;text-align:left;padding-inline:9px}
+}
+@media(max-width:350px){#main-nav button[data-tab],#main-nav .nav-more-button{font-size:.8rem;padding-inline:4px}#main-nav .nav-more-button{gap:1px}}

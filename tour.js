@@ -25,8 +25,12 @@ function makeTour({client,navigate,eligible,modal}) {
     // This is a personal UI preference, never a source of permissions.
     try{client.auth.updateUser?.({data:{turni_admin_tour_v1:true}})?.catch(()=>{});}catch{}
   }
+  function navTarget(tab){
+    const button=document.querySelector('header nav button[data-tab="'+tab+'"]');
+    return button?.getClientRects().length?button:document.querySelector('[data-nav-more]');
+  }
   function target(){
-    const step=steps[index],nav=document.querySelector('header nav button[data-tab="'+step.tab+'"]');
+    const step=steps[index],nav=navTarget(step.tab);
     const chosen=document.querySelector(step.target);
     return chosen?.getClientRects().length?chosen:nav;
   }
@@ -36,7 +40,7 @@ function makeTour({client,navigate,eligible,modal}) {
     const element=target();if(!element)return;
     if(scroll)element.scrollIntoView({block:innerWidth<600?'start':'center',inline:'nearest',behavior:'instant'});
     let r=element.getBoundingClientRect();const pad=5,w=innerWidth,h=innerHeight,gap=18,margin=14;
-    if(w<600&&r.height>h-panel.offsetHeight-2*margin-2*gap){const nav=document.querySelector('header nav button[data-tab="'+steps[index].tab+'"]');if(nav&&scroll){nav.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});r=nav.getBoundingClientRect();}}
+    if(w<600&&r.height>h-panel.offsetHeight-2*margin-2*gap){const nav=navTarget(steps[index].tab);if(nav&&scroll){nav.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});r=nav.getBoundingClientRect();}}
     const left=clamp(r.left-pad,4,w-8),top=clamp(r.top-pad,4,h-8),right=clamp(r.right+pad,left+4,w-4),bottom=clamp(r.bottom+pad,top+4,h-4);
     Object.assign(spot.style,{left:left+'px',top:top+'px',width:(right-left)+'px',height:(bottom-top)+'px'});
     const p=panel.getBoundingClientRect(),pw=p.width,ph=p.height;
@@ -63,7 +67,7 @@ function makeTour({client,navigate,eligible,modal}) {
     if(!dialog.open)return;
     if(mark)markSeen();
     dialog.close();
-    if(restore&&eligible()){navigate(originalTab||'plan');window.scrollTo(0,0);const nav=document.querySelector('header nav button[aria-current="page"]');(originalFocus?.isConnected?originalFocus:nav)?.focus({preventScroll:true});}
+    if(restore&&eligible()){navigate(originalTab||'plan');window.scrollTo(0,0);const nav=navTarget(originalTab||'plan');(originalFocus?.isConnected?originalFocus:nav)?.focus({preventScroll:true});}
   }
   function start(){
     if(!account||!eligible()||dialog.open||modal.open)return;

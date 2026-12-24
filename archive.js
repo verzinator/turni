@@ -72,8 +72,8 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
   function logoutButton(node) { node.querySelector('[data-logout]').onclick=async()=>{if(pending||blocked){say('Prima risolvi il salvataggio in sospeso.');return;} if(modal.open)modal.close();await client.auth.signOut({scope:'local'});}; }
   const gear='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m9.2 3.9.4-1.4h4.8l.4 1.4.3 1.4a7 7 0 0 1 1.2.7l1.4-.5 1.4-.4 2.4 4.1-1 1.1-1.1 1a7 7 0 0 1 0 1.4l1.1 1 1 1.1-2.4 4.1-1.4-.4-1.4-.5a7 7 0 0 1-1.2.7l-.3 1.4-.4 1.4H9.6l-.4-1.4-.3-1.4a7 7 0 0 1-1.2-.7l-1.4.5-1.4.4-2.4-4.1 1-1.1 1.1-1a7 7 0 0 1 0-1.4l-1.1-1-1-1.1 2.4-4.1 1.4.4 1.4.5a7 7 0 0 1 1.2-.7l.3-1.4Z"/></svg>';
   function chrome() {
-    nav.hidden=false; nav.style.display='';
-    for(const b of nav.querySelectorAll('button')) b.hidden=site.employee?!['published','holidays'].includes(b.dataset.tab):b.dataset.tab==='published'||b.dataset.tab==='organization'&&!organization?.available()||b.dataset.tab==='reviews'&&!reviews?.available();
+    nav.hidden=false; nav.style.display=''; nav.dataset.employee=String(site.employee===true); nav.querySelector('[data-nav-more]')?.setAttribute('aria-expanded','false');
+    for(const b of nav.querySelectorAll('button[data-tab]')) b.hidden=site.employee?!['published','holidays'].includes(b.dataset.tab):b.dataset.tab==='published'||b.dataset.tab==='organization'&&!organization?.available()||b.dataset.tab==='reviews'&&!reviews?.available();
     panel.innerHTML='<button class="archive-settings" type="button" data-settings aria-haspopup="dialog" aria-label="Impostazioni archivio" title="Impostazioni archivio">'+gear+'<span aria-hidden="true" class="archive-status-dot"></span></button><span data-live class="sr-only" role="status"></span>';
     const gearButton=panel.querySelector('[data-settings]');
     gearButton.onclick=()=>settings();
