@@ -30,7 +30,7 @@ returns jsonb language sql stable security definer set search_path='' as $$
  'note',case when r.version=v.version then r.note else '' end,
  'changed_at',case when r.version=v.version then r.changed_at end,
  'has_plan',coalesce(jsonb_typeof(t.payload->'plan')='object' and t.payload->'plan'<>'{}',false),
- 'plan_revision',t.revision,'settings_revision',(select jsonb_build_array(revision,payload) from public.turni_records where site_id=p_site and period='settings'),'published_at',p.published_at)
+ 'plan_revision',t.revision,'settings_revision',(select revision from public.turni_records where site_id=p_site and period='settings'),'published_at',p.published_at)
  from public.turni_sites s cross join lateral (select public.turni_review_version(s.id,p_period) as version) v
  left join public.turni_records t on t.site_id=s.id and t.period=p_period
  left join public.turni_reviews r on r.site_id=s.id and r.period=p_period
