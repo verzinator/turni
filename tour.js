@@ -3,9 +3,9 @@
 function makeTour({client,navigate,eligible,modal}) {
   const steps=[
     {tab:'organization',target:'[data-org="new_site"]',title:'Organizza i negozi',body:'Aggiungi ogni sede e assegna i responsabili da Persone e accessi. Seleziona la sede su cui vuoi lavorare dal selettore Sede in alto o da Organizzazione.',tip:'Ogni responsabile vede le sedi a cui ha accesso.'},
-    {tab:'team',target:'[data-action="person"]',title:'Configura il personale',body:'Aggiungi le persone con le ore contrattuali, i riposi settimanali e gli eventuali weekend liberi. Puoi aggiornare le schede nel tempo.',tip:'Prima di generare gli orari, inserisci almeno una persona.'},
+    {tab:'team',target:'[data-action="person"]',title:'Configura il personale',body:'Aggiungi le persone con le ore contrattuali, i riposi settimanali, gli eventuali weekend liberi e le sedi in cui possono lavorare. Puoi aggiornare le schede nel tempo.',tip:'Prima di generare gli orari, inserisci almeno una persona.'},
     {tab:'rules',target:'.coverdays button',title:'Definisci la copertura',body:'Imposta gli orari di apertura e il minimo di persone necessarie per ogni giorno. In Turni utilizzabili aggiungi le fasce orarie da usare per la generazione.',tip:'Puoi impostare eccezioni per singole date.'},
-    {tab:'plan',target:'[data-action="generate"]',title:'Prepara gli orari',body:'Completa i primi passi della sede, scegli mese e vista, poi genera una bozza. Tocca una cella per cambiare l’orario, inserire ferie o segnalare un’assenza. Le modifiche si salvano online.',tip:'Puoi stampare il PDF dal calendario.'},
+    {tab:'plan',target:'[data-action="generate"]',title:'Prepara gli orari',body:'Completa i primi passi della sede, scegli mese e vista, poi genera una bozza. Dopo aver aggiunto il personale, tocca una cella per cambiare l’orario, inserire ferie o segnalare un’assenza. Le modifiche si salvano online.',tip:'Puoi stampare il PDF dal calendario.'},
     {tab:'plan',target:'[data-action="repair"]',title:'Controlla la giornata',body:'Tocca la data nella griglia: trovi le fasce di lavoro sovrapposte, le ore scoperte e le proposte per organizzare una sostituzione.',tip:'Gli avvisi rossi indicano problemi da verificare.'},
     {tab:'reviews',target:'.review-month',title:'Approva e pubblica',body:'In Approvazioni trovi i mesi di tutte le sedi. Apri i turni inviati, chiedi correzioni oppure approva la versione e pubblicala dal calendario.',tip:'I dipendenti vedono solo l’ultima versione pubblicata.'},
     {tab:'holidays',target:'#root .holiday-card h2',title:'Gestisci le festività',body:'Controlla le richieste individuali, approva o rifiuta i riposi e imposta i limiti annuali. Puoi anche aggiungere festività della sede.',tip:'I riposi approvati sono segnalati nel calendario.'},
@@ -31,7 +31,7 @@ function makeTour({client,navigate,eligible,modal}) {
   }
   function target(){
     const step=steps[index],nav=navTarget(step.tab);
-    const chosen=document.querySelector(step.target);
+    const chosen=document.querySelector(step.target)|| (step.tab==='plan'?document.querySelector('.empty-calendar-content button'):null);
     return chosen?.getClientRects().length?chosen:nav;
   }
   const clamp=(n,min,max)=>Math.max(min,Math.min(n,Math.max(min,max)));

@@ -38,6 +38,7 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
       fixed:Array.isArray(p.fixed)?p.fixed.filter(n=>Number.isInteger(n)&&n>=0&&n<=6):[],
       absent:Array.isArray(p.absent)?p.absent.filter(date):[],
       ...(date(p.end)?{end:p.end}:{}),
+      ...(Array.isArray(p.workSites)?{workSites:[...new Set(p.workSites.filter(x=>typeof x==='string'&&/^[a-z0-9_-]{1,60}$/i.test(x)))].slice(0,200)}:{}),
       ...(rec(p.targets)?{targets:Object.fromEntries(Object.entries(p.targets).filter(([m,n])=>m!=='settings'&&validPeriod(m)&&typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=84))}:{})
     }));
     if(Array.isArray(raw.base)&&raw.base.length===7)out.base=raw.base.map(bands);
