@@ -75,14 +75,27 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
     nav.hidden=false; nav.style.display=''; nav.dataset.employee=String(site.employee===true); nav.querySelector('[data-nav-more]')?.setAttribute('aria-expanded','false');
     for(const b of nav.querySelectorAll('button[data-tab]')) b.hidden=site.employee?!['published','holidays'].includes(b.dataset.tab):b.dataset.tab==='published'||b.dataset.tab==='organization'&&!organization?.available()||b.dataset.tab==='reviews'&&!reviews?.available();
     panel.innerHTML='<button class="archive-settings" type="button" data-settings aria-haspopup="dialog" aria-label="Impostazioni archivio" title="Impostazioni archivio">'+gear+'<span aria-hidden="true" class="archive-status-dot"></span></button><span data-live class="sr-only" role="status"></span>';
+    const siteLabel=document.createElement('label');
+    siteLabel.className='active-site-control';
+    siteLabel.innerHTML='<span class="active-site-label">Sede</span><select data-active-site aria-label="Sede attiva"></select>';
+    const siteSelect=siteLabel.querySelector('select');
+    sites.forEach(x=>siteSelect.add(new Option(x.name,x.id,false,x.id===site.id)));
+    siteSelect.disabled=sites.length<2;
+    panel.prepend(siteLabel);
+    siteSelect.onchange=()=>{
+      if(pending||blocked||busy||modal.open||tour?.active()||rolePreview?.active()){
+        siteSelect.value=site.id;say('Attendi il salvataggio o chiudi la finestra prima di cambiare sede.');return;
+      }
+      if(siteSelect.value!==site.id)selectSite(siteSelect.value,true);
+    };
     const gearButton=panel.querySelector('[data-settings]');
     gearButton.onclick=()=>settings();
     if(!site.employee&&rolePreview){
       const label=document.createElement('label');
       label.className='role-preview-control';
-      label.innerHTML='<span class="sr-only">Anteprima ruolo</span><select data-role-preview><option value="manager">Responsabile</option><option value="employee">Dipendente normale</option></select>';
+      label.innerHTML='<span class="sr-only">Anteprima ruolo</span><select data-role-preview><option value="manager">'+(organization?.isAdmin()?'Amministratore':'Responsabile')+'</option><option value="employee">Dipendente normale</option></select>';
       const select=label.querySelector('select');
-      panel.prepend(label);
+      siteLabel.after(label);
       select.onchange=()=>{
         if(pending||blocked||busy||modal.open){
           select.value=rolePreview.active()?'employee':'manager';
@@ -91,6 +104,12 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
         }
         if(select.value==='employee')rolePreview.enter();else rolePreview.exit();
         gearButton.disabled=rolePreview.active();
+        const example=siteSelect.querySelector('[value="__preview__"]');
+        if(rolePreview.active()){
+          if(!example)siteSelect.add(new Option('Sede di esempio','__preview__',false,true));
+          siteSelect.value='__preview__';siteSelect.disabled=true;
+        }else{example?.remove();siteSelect.value=site.id;siteSelect.disabled=sites.length<2;}
+
         gearButton.title=rolePreview.active()?'Torna a Responsabile per aprire le impostazioni':'Impostazioni archivio';
       };
     }
@@ -226,5 +245,5 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
     hideApp();root.textContent='Carico Turni…';
     client.auth.onAuthStateChange((_,session)=>setTimeout(()=>openUser(session),0));
   }
-  return {start,save,active,reload,poll,switchSite:async(id,all)=>{if(!active()||pending||blocked)return;if(all){const {data}=await client.auth.getSession();if(data?.session)await openUser(data.session,true,id);}else if(sites.some(s=>s.id===id))await selectSite(id);},revision:p=>records.get(p),employee:()=>Boolean(site?.employee),ready:()=>!busy&&!pending&&!blocked,siteName:()=>site?.name||''};
+  return {start,save,active,reload,poll,switchSite:async(id,all)=>{if(!active()||pending||blocked)return;if(all){const {data}=await client.auth.getSession();if(data?.session)await openUser(data.session,true,id);}else if(sites.some(s=>s.id===id))await selectSite(id);},revision:p=>records.get(p),employee:()=>Boolean(site?.employee),ready:()=>!busy&&!pending&&!blocked,siteName:()=>site?.name||'',siteId:()=>site?.id||''};
 }
