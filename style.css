@@ -256,3 +256,18 @@ header nav button[hidden] {display:none!important}
 @media print{.account-table td,.account-table th{padding:5pt}.account-table th:first-child{width:22%}}
 
 .account-ordinary{display:block;color:var(--muted);font-size:.76rem}
+/* One simple review strip in the calendar, plus an organization-wide queue. */
+.review-banner,.review-site,.review-month{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.review-banner{margin:0 0 16px;padding:14px 16px;background:var(--paper,#fffdf9);border:1px solid #dcd9ce;border-radius:12px}
+.review-banner p,.review-site p{margin:6px 0 0}
+.review-badge{display:inline-block;font-size:12px;font-weight:700;line-height:1.6;border-radius:20px;padding:3px 10px;background:#ece9e1;color:#57564d;white-space:nowrap}
+.review-submitted{background:#ffedc5;color:#694300}
+.review-approved{background:#e2eee0;color:#24563c}
+.review-published{background:#284435;color:#fff}
+.review-returned{background:#fbe2db;color:#a42d26}
+.review-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px;margin:16px 0}
+.review-sites{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+.review-site h2{margin:0 0 8px}
+.review-site button{margin-left:auto}
+.review-month{margin-bottom:12px}
+@media(max-width:600px){.review-banner .actions{width:100%}.review-banner .actions button{flex:1}.review-site button{width:100%}}
