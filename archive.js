@@ -1,5 +1,5 @@
 /* A site is opened only after sign-in and membership verification by Postgres. */
-function makeArchive({client, freshState, getState, setState, render, say, root, modal, resetView, getLocal, holidays, publication, organization, transfers, rolePreview}) {
+function makeArchive({client, freshState, getState, setState, render, say, root, modal, resetView, getLocal, holidays, publication, organization, transfers, rolePreview, consuntivi}) {
   const panel=document.querySelector('#archive-controls'), nav=document.querySelector('header nav');
   let user=null, sites=[], site=null, records=new Map(), baseline=new Map(), busy=false, blocked=false, queue=Promise.resolve(), pending=0;
   let epoch=0;
@@ -152,14 +152,14 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
   async function selectSite(id,reset=false) {
     busy=true;blocked=false;hideApp();if(modal.open)modal.close();
     const next=sites.find(x=>x.id===id);
-    holidays?.reset();publication?.reset();organization?.reset();transfers?.reset();
+    holidays?.reset();publication?.reset();organization?.reset();transfers?.reset();consuntivi?.reset();
     const attempt=epoch;
     root.textContent='Carico i turni…';
     try {
       const {data,error}=next.employee?{data:[],error:null}:await client.from('turni_records').select('period,payload,revision').eq('site_id',id);
       if(attempt!==epoch||!user)return;
       if(error)throw error;
-      site=next;apply(data);
+      site=next;apply(data);consuntivi?.open(next);
       if(reset||next.employee)resetView(next.employee);
       busy=false;
       await Promise.all([holidays?.open(next,!next.employee),publication?.open(next),organization?.open(next),transfers?.open(next)]);
@@ -170,7 +170,7 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
     const current=session?.user?.id||null;
     if(!force&&user===current&&current)return;
     const attempt=++epoch;
-    user=current;site=null;blocked=false;holidays?.reset();publication?.reset();organization?.reset();transfers?.reset();if(modal.open)modal.close();setState(empty());
+    user=current;site=null;blocked=false;holidays?.reset();publication?.reset();organization?.reset();transfers?.reset();consuntivi?.reset();if(modal.open)modal.close();setState(empty());
     if(!user){signedOut();return;}
     hideApp();root.textContent='Carico le sedi…';
     try{

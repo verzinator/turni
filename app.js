@@ -12,7 +12,7 @@ try{const v=JSON.parse(localStorage.getItem(key+'-vista'));if(v&&/^\d{4}-\d{2}$/
 function rememberView(){try{localStorage.setItem(key+'-vista',JSON.stringify({month,week,view}))}catch{}}
 
 const req=d=>state.exceptions[d]??state.base[dow(d)]??[];
-let archive=null, holidays=null, publication=null, organization=null, transfers=null, rolePreview=null;
+let archive=null, holidays=null, publication=null, organization=null, transfers=null, rolePreview=null, consuntivi=null;
 const approved=(id,d)=>holidays?.isApproved(id,d);
 function save(){if(archive)return archive.save();try{localStorage.setItem(key,JSON.stringify(state));return true}catch{say('Impossibile salvare in questo browser.');return false}}
 function say(s){clearTimeout(timer);toast.textContent=s;timer=setTimeout(()=>toast.textContent='',3600)}
@@ -141,8 +141,9 @@ function printCalendar(){
 const printRoot=document.querySelector('#print-root');
 let titleBeforePrint=null;
 function preparePrint(){
-  if(!archive?.active()||rolePreview?.active()||tab!=='plan')return false;
-  printRoot.innerHTML=printCalendar();
+  if(!archive?.active()||rolePreview?.active()||!['plan','consuntivo'].includes(tab))return false;
+  const paper=tab==='consuntivo'?consuntivi?.printable():printCalendar();if(!paper)return false;
+  printRoot.innerHTML=paper;
   if(titleBeforePrint===null)titleBeforePrint=document.title;
   document.title='Turni - '+humanMonth()+(archive.siteName()?' - '+archive.siteName():'');
   document.body.classList.add('print-ready');
@@ -185,7 +186,7 @@ function rules(){return title('Copertura','Imposta una settimana tipo e cambia s
 `<div class="card"><h2>Quante persone servono?</h2><p class="muted">Imposta gli orari e il numero di persone per giorno. Se il numero cambia durante la giornata, puoi aggiungere un’altra fascia.</p><div class="coverdays">${WEEK.map((x,i)=>`<button data-action="simple-coverage" data-id="${i}"><strong>${x}</strong><span>${coverageLabel(state.base[i])}</span><span class="coveredit">Modifica</span></button>`).join('')}</div></div>
 <div class="card"><h2>Eccezioni</h2><form id="new-exception" class="actions"><label>Data <input name="date" type="date" value="${month}-01" required></label><button>Imposta giorno</button></form><div class="actions" style="margin-top:10px">${Object.keys(state.exceptions).sort().map(d=>`<button data-action="simple-coverage" data-date="${d}">${nice(d)} ${d.slice(0,4)}</button>`).join('')}</div></div>
 <div class="card"><div class="inside"><h2>Turni utilizzabili</h2><button data-action="template">Aggiungi un turno</button></div><p class="muted">Il generatore sceglie tra questi orari. Puoi usare orari diversi quando correggi una cella a mano.</p>${state.templates.map((t,i)=>`<div class="inside"><span><strong>${esc(t.name)}</strong> · ${esc(t.t)} · ${hm(hrs(ranges(t.t)))}</span><button data-action="template" data-id="${i}">Modifica</button></div>`).join('')}</div>`}
-function render(){document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));root.innerHTML=tab==='organization'?organization?.markup():tab==='holidays'?holidays.markup():archive?.employee()?publication.markup():tab==='plan'?calendar():tab==='team'?team():rules()}
+function render(){document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));root.innerHTML=tab==='organization'?organization?.markup():tab==='holidays'?holidays.markup():archive?.employee()?publication.markup():tab==='plan'?calendar():tab==='consuntivo'?consuntivi?.markup():tab==='team'?team():rules()}
 function openDialog(body,fn,submit='Salva'){modal.innerHTML='<form>'+body+'<div class="actions"><button class="primary">'+submit+'</button><button type="button" data-close>Annulla</button></div><p id="err" role="alert"></p></form>';modal.querySelector('[data-close]').onclick=()=>modal.close();modal.querySelector('form').onsubmit=e=>{e.preventDefault();try{if(fn(new FormData(e.target))===false)return;save();modal.close();render()}catch(x){modal.querySelector('#err').textContent=x.message}};modal.showModal()}
 function shiftEditor(value){return `<div class="time-editor" data-time-editor><div data-time-rows></div><button class="quiet-action" type="button" data-add-part>+ Aggiungi seconda fascia</button></div>`}
 function setupShiftEditor(value){const box=modal.querySelector('[data-time-editor]'),rows=box.querySelector('[data-time-rows]'),add=box.querySelector('[data-add-part]');function row(part=[],i=0){const end=part[1]===1440?'00:00':part[1]==null?'':format(part[1]);return `<div class="time-part"><label>Dalle <input aria-label="Dalle, fascia ${i+1}" name="start" type="time" value="${part[0]==null?'':format(part[0])}"></label><label>Alle <input aria-label="Alle, fascia ${i+1}" name="end" type="time" value="${end}"></label>${i?'<button class="quiet-action remove-part" type="button" aria-label="Rimuovi fascia">×</button>':''}</div>`}
@@ -310,8 +311,9 @@ if(!window.supabase||!window.TURNI_ARCHIVE_CONFIG){
     ready:()=>archive?.ready(),revision:m=>archive?.revision(m),reload:()=>archive?.reload(),
     preview:(id,d)=>{const a=safeDayPlans(d),b={...a};delete b[id];return diagnose(d,b).score>diagnose(d,a).score;}});
   if(typeof makeRolePreview==='function')rolePreview=makeRolePreview({header:document.querySelector('body>header'),managerRoot:root,say});
+  if(typeof makeConsuntivi==='function')consuntivi=makeConsuntivi({client,root,modal,esc,say,ready:()=>archive?.ready(),revision:p=>archive?.revision(p),getMonth:()=>month,redraw:()=>{if(tab==='consuntivo'&&!rolePreview?.active())render()},source:()=>turniConsuntivoSnapshot(dateList(),rosterFor(dateList()),plan(),approved),monthTitle:humanMonth,siteName:()=>archive?.siteName(),print:printMonth});
   archive=makeArchive({
-    client,holidays,publication,organization,transfers,rolePreview,
+    client,holidays,publication,organization,transfers,rolePreview,consuntivi,
     freshState:demo, getLocal:()=>{try{return JSON.parse(localStorage.getItem(key));}catch{return null;}}, getState:()=>state, setState:s=>{state=s;}, render, say, root, modal,
     resetView:employee=>{tab=employee?'published':'plan';week=0;}
   });

@@ -239,3 +239,20 @@ header nav button[hidden] {display:none!important}
 .role-preview-control select{min-width:0;max-width:100%;height:42px;width:auto;font-size:.81rem;padding:.35rem 1.65rem .35rem .6rem;color:var(--accent)}
 .role-preview-notice{display:flex;flex-wrap:wrap;gap:.22rem .65rem;background:var(--soft);border:1px solid var(--line);border-radius:11px;padding:.65rem .85rem;margin-bottom:.9rem;font-size:.85rem;color:var(--ink,#282922)}
 @media(max-width:350px){.role-preview-control select{max-width:136px;padding-right:1rem}}
+.account-status{font-size:.85rem;font-weight:700;color:var(--accent);background:var(--soft);border-radius:8px;padding:6px 10px}
+.account-toolbar{gap:10px}
+.account-table th,.account-table td{padding:.75rem .65rem}
+.account-table th[scope=row]{font-weight:650}
+.account-negative{color:#a12727!important;font-weight:700}
+.account-positive{color:#284435;font-weight:700}
+.account-help{margin-top:12px}
+.account-dialog{width:min(96vw,860px);max-height:90vh}
+.account-dialog .tablewrap{max-height:55vh}
+.account-dialog th small{display:block;color:var(--muted);font-size:.72rem}
+.account-dialog td input{width:5.2rem;min-height:36px;font-variant-numeric:tabular-nums;padding:.35rem .5rem}
+.account-dialog thead th{position:sticky;top:0;z-index:2}
+.account-dialog thead th:first-child{z-index:3}
+.account-dialog [data-close-error]{color:#a12727}
+@media print{.account-table td,.account-table th{padding:5pt}.account-table th:first-child{width:22%}}
+
+.account-ordinary{display:block;color:var(--muted);font-size:.76rem}
