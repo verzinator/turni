@@ -271,3 +271,23 @@ header nav button[hidden] {display:none!important}
 .review-site button{margin-left:auto}
 .review-month{margin-bottom:12px}
 @media(max-width:600px){.review-banner .actions{width:100%}.review-banner .actions button{flex:1}.review-site button{width:100%}}
+
+/* Accessible first-run product tour: the spotlight itself is read-only. */
+dialog.turni-tour { position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:transparent;overflow:hidden;color:inherit }
+dialog.turni-tour::backdrop { background:transparent }
+.tour-spot { position:absolute;pointer-events:none;border:2px solid #fff9ec;border-radius:11px;box-shadow:0 0 0 200vmax rgba(24,34,27,.56); }
+.tour-panel { position:absolute;width:min(380px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow:auto;background:#fffdf9;border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 12px 40px #151e173b }
+.tour-top,.tour-progress,.tour-bottom { display:flex;align-items:center;justify-content:space-between;gap:12px }
+.tour-kicker{color:var(--accent);font-weight:750;font-size:.81rem;letter-spacing:.025em}
+.tour-skip { border:none;background:transparent;color:var(--muted);font-size:.84rem;min-height:36px;padding:6px 8px }
+.tour-progress{margin:8px 0 16px;font-size:.78rem;color:var(--muted);font-weight:650}
+.tour-track { height:4px;flex:1;background:var(--line);border-radius:10px;overflow:hidden }
+.tour-track div { height:100%;background:var(--accent);border-radius:10px }
+.tour-panel h2 { font-size:26px;line-height:1.15;letter-spacing:-.025em;margin-bottom:12px }
+.tour-panel p{font-size:.95rem;line-height:1.5;margin:0 0 14px}
+.tour-panel .tour-tip { background:var(--soft);border-radius:9px;padding:10px 12px;font-size:.85rem;color:var(--accent);margin-bottom:18px }
+.tour-bottom button{font-size:.89rem}
+.tour-bottom button:disabled{opacity:.42;cursor:default}
+.tour-bottom .primary{margin-left:auto}
+@media (max-width:380px){.tour-panel{padding:16px}.tour-bottom{gap:6px}.tour-bottom button{padding:8px 10px}}
+@media print{dialog.turni-tour{display:none!important}}

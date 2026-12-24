@@ -12,7 +12,7 @@ try{const v=JSON.parse(localStorage.getItem(key+'-vista'));if(v&&/^\d{4}-\d{2}$/
 function rememberView(){try{localStorage.setItem(key+'-vista',JSON.stringify({month,week,view}))}catch{}}
 
 const req=d=>state.exceptions[d]??state.base[dow(d)]??[];
-let archive=null, holidays=null, publication=null, organization=null, transfers=null, rolePreview=null, consuntivi=null, reviews=null;
+let archive=null, holidays=null, publication=null, organization=null, transfers=null, rolePreview=null, consuntivi=null, reviews=null, tour=null;
 const approved=(id,d)=>holidays?.isApproved(id,d);
 function save(){if(archive)return archive.save();try{localStorage.setItem(key,JSON.stringify(state));return true}catch{say('Impossibile salvare in questo browser.');return false}}
 function say(s){clearTimeout(timer);toast.textContent=s;timer=setTimeout(()=>toast.textContent='',3600)}
@@ -317,15 +317,16 @@ if(!window.supabase||!window.TURNI_ARCHIVE_CONFIG){
     visible:()=>['plan','reviews'].includes(tab)&&!rolePreview?.active(),redraw:()=>{if(['plan','reviews'].includes(tab)&&!modal.open&&!rolePreview?.active())render()},
     refreshCalendar:()=>{if(tab==='plan'&&!modal.open&&!rolePreview?.active())archive?.reload()},
     openCalendar:async id=>{tab='plan';await archive?.switchSite(id,false);render();reviews.refresh()}});
+  tour=makeTour({client,modal,eligible:()=>organization?.isAdmin()===true&&archive?.active()&&!rolePreview?.active(),navigate:t=>{tab=t;render();}});
   archive=makeArchive({
-    client,holidays,publication,organization,transfers,rolePreview,consuntivi,reviews,
+    client,holidays,publication,organization,transfers,rolePreview,consuntivi,reviews,tour,
     freshState:demo, getLocal:()=>{try{return JSON.parse(localStorage.getItem(key));}catch{return null;}}, getState:()=>state, setState:s=>{state=s;}, render, say, root, modal,
     resetView:employee=>{tab=employee?'published':'plan';week=0;}
   });
   document.querySelector('.private').hidden=true;
   archive.start();
   async function liveUpdate(){
-    if(document.hidden||modal.open||rolePreview?.active()||!archive.ready())return;
+    if(document.hidden||modal.open||tour?.active()||rolePreview?.active()||!archive.ready())return;
     if(tab==='plan'&&archive.active())await archive.poll();
     if(['plan','reviews'].includes(tab))await reviews.refresh();
   }

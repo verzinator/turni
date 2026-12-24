@@ -81,5 +81,5 @@ function makeOrganization({client,root,modal,esc,roster,ready,say,redraw,team,re
       form(title,`<p>${esc(target.email)} · ${esc(current.name)}. I turni già salvati non cambiano.</p>`,'Conferma',async()=>{await change(action,target);modal.close();await sync();say('Accesso aggiornato.');});
     }
   });
-  return {open,reset,markup,invitePerson,available:()=>Boolean(data),personAccess:p=>data?.people.some(a=>a.person===p.id)?'active':data?.invites.some(a=>a.role==='employee'&&(a.person===p.id||p.email&&a.email?.toLowerCase()===p.email.toLowerCase()))?'pending':'none'};
+  return {open,reset,markup,invitePerson,available:()=>Boolean(data),isAdmin:()=>data?.admin===true,personAccess:p=>data?.people.some(a=>a.person===p.id)?'active':data?.invites.some(a=>a.role==='employee'&&(a.person===p.id||p.email&&a.email?.toLowerCase()===p.email.toLowerCase()))?'pending':'none'};
 }

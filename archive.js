@@ -1,7 +1,7 @@
 /* A site is opened only after sign-in and membership verification by Postgres. */
-function makeArchive({client, freshState, getState, setState, render, say, root, modal, resetView, getLocal, holidays, publication, organization, transfers, rolePreview, consuntivi, reviews}) {
+function makeArchive({client, freshState, getState, setState, render, say, root, modal, resetView, getLocal, holidays, publication, organization, transfers, rolePreview, consuntivi, reviews, tour}) {
   const panel=document.querySelector('#archive-controls'), nav=document.querySelector('header nav');
-  let user=null, sites=[], site=null, records=new Map(), baseline=new Map(), busy=false, blocked=false, queue=Promise.resolve(), pending=0;
+  let user=null, tourSeen=false, sites=[], site=null, records=new Map(), baseline=new Map(), busy=false, blocked=false, queue=Promise.resolve(), pending=0;
   let epoch=0;
   const empty=()=>({...freshState(), people:[]});
   const validPeriod=p=>p==='settings'||/^20[2-9][0-9]-(0[1-9]|1[0-2])$/.test(p);
@@ -57,7 +57,7 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
     setState(safe);
     baseline=new Map([...payloads(safe)].map(([k,v])=>[k,JSON.stringify(v)]));
   }
-  function hideApp() { rolePreview?.exit(); nav.hidden=true; nav.style.display='none'; panel.replaceChildren(); }
+  function hideApp() { tour?.interrupt(); rolePreview?.exit(); nav.hidden=true; nav.style.display='none'; panel.replaceChildren(); }
   function active() { return Boolean(site&&!site.employee&&!busy); }
   let syncMessage='Archivio privato';
   function status(msg) {
@@ -100,7 +100,7 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
     if(busy||!site)return;
     const wasOpen=modal.open;
     modal.setAttribute('aria-labelledby','archive-heading');
-    modal.innerHTML='<section class="archive-dialog"><header class="archive-dialog-head"><div><h2 id="archive-heading">Archivio</h2><p data-sync class="muted" role="status"></p></div><button class="archive-close" type="button" data-close aria-label="Chiudi"><span aria-hidden="true">×</span></button></header><label>Sede <select aria-label="Sede"></select></label><div class="archive-menu"><button type="button" data-refresh>' + (site.employee?'Aggiorna richieste':'Aggiorna turni') + '</button><button type="button" data-change>Cambia password</button><button type="button" class="archive-sign-out" data-logout>Esci</button></div></section>';
+    modal.innerHTML='<section class="archive-dialog"><header class="archive-dialog-head"><div><h2 id="archive-heading">Archivio</h2><p data-sync class="muted" role="status"></p></div><button class="archive-close" type="button" data-close aria-label="Chiudi"><span aria-hidden="true">×</span></button></header><label>Sede <select aria-label="Sede"></select></label><div class="archive-menu"><button type="button" data-refresh>' + (site.employee?'Aggiorna richieste':'Aggiorna turni') + '</button><button type="button" data-change>Cambia password</button>'+(organization?.isAdmin()?'<button type="button" data-tour-start>Rivedi il tutorial</button>':'')+'<button type="button" class="archive-sign-out" data-logout>Esci</button></div></section>';
     modal.querySelector('[data-close]').onclick=()=>modal.close();
     const sel=modal.querySelector('select');
     sites.forEach(x=>sel.add(new Option(x.name,x.id,false,x.id===site.id)));
@@ -108,6 +108,7 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
       if(pending||blocked){sel.value=site.id;say('Prima risolvi il salvataggio in sospeso.');return;}
       if(sel.value!==site.id){const id=sel.value;modal.close();selectSite(id,true);}
     };
+    const guide=modal.querySelector('[data-tour-start]');if(guide)guide.onclick=()=>{modal.close();tour?.start();};
     modal.querySelector('[data-refresh]').onclick=()=>{modal.close();reload();};
     modal.querySelector('[data-change]').onclick=()=>{
       modal.innerHTML='<form class="archive-dialog"><h2 id="archive-heading">Cambia password</h2><label>Nuova password <input type="password" name="password" autocomplete="new-password" minlength="12" required></label><p class="muted" role="status">Usa almeno 12 caratteri.</p><div class="actions"><button class="primary">Salva</button><button type="button" data-back>Indietro</button></div></form>';
@@ -163,14 +164,14 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
       if(reset||next.employee)resetView(next.employee);
       busy=false;
       await Promise.all([holidays?.open(next,!next.employee),publication?.open(next),organization?.open(next),transfers?.open(next),reviews?.open(next)]);
-      if(attempt===epoch){chrome();render();}
+      if(attempt===epoch){chrome();render();tour?.offer(user,tourSeen);}
     }catch{if(attempt!==epoch)return;busy=false;site=null;root.innerHTML='<section class="card"><p>Non sono riuscito ad aprire l’archivio.</p><button data-reload>Riprova</button> <button data-logout>Esci</button></section>';root.querySelector('[data-reload]').onclick=()=>selectSite(id,reset);logoutButton(root);}
   }
   async function openUser(session,force=false,preferred=null) {
     const current=session?.user?.id||null;
     if(!force&&user===current&&current)return;
     const attempt=++epoch;
-    user=current;site=null;blocked=false;holidays?.reset();publication?.reset();organization?.reset();transfers?.reset();consuntivi?.reset();reviews?.reset();if(modal.open)modal.close();setState(empty());
+    if(user!==current)tour?.reset();tourSeen=session?.user?.user_metadata?.turni_admin_tour_v1===true;user=current;site=null;blocked=false;holidays?.reset();publication?.reset();organization?.reset();transfers?.reset();consuntivi?.reset();reviews?.reset();if(modal.open)modal.close();setState(empty());
     if(!user){signedOut();return;}
     hideApp();root.textContent='Carico le sedi…';
     try{
@@ -192,11 +193,11 @@ function makeArchive({client, freshState, getState, setState, render, say, root,
   // Compare saved revisions before touching the local UI. A pending edit or open dialog is never replaced.
   let polling=false;
   async function poll(){
-    if(!active()||!site||pending||blocked||modal.open||rolePreview?.active()||polling)return;
+    if(!active()||!site||pending||blocked||modal.open||tour?.active()||rolePreview?.active()||polling)return;
     const where=site.id, attempt=epoch; polling=true;
     try{
       const r=await client.from('turni_records').select('period,revision').eq('site_id',where);
-      if(r.error||!r.data||attempt!==epoch||site?.id!==where||pending||busy||blocked||modal.open||rolePreview?.active())return;
+      if(r.error||!r.data||attempt!==epoch||site?.id!==where||pending||busy||blocked||modal.open||tour?.active()||rolePreview?.active())return;
       if(r.data.length!==records.size||r.data.some(x=>records.get(x.period)!==x.revision)){
         await selectSite(where);say('Turni aggiornati da un altro responsabile.');
       }
